@@ -16,8 +16,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Kufi+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+/* all digits use Amiri — the same calligraphic style as the ayah numbers */
+@font-face{font-family:'ArDigits';font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/amiri/v30/J7aRnpd8CGxBHpUrtLMA7w.woff2) format('woff2');unicode-range:U+0660-0669,U+066B-066C}
+@font-face{font-family:'ArDigits';font-weight:700;font-display:swap;src:url(https://fonts.gstatic.com/s/amiri/v30/J7acnpd8CGxBHp2VkaY6zp5yGw.woff2) format('woff2');unicode-range:U+0660-0669,U+066B-066C}
 :root{--em-950:#021a13;--em-900:#03261c;--em-800:#063a2b;--em-700:#0a4d39;--em-600:#0f6248;--gold:#d4af37;--gold-l:#f3dc92;--gold-d:#9c7a1f;--ink:#f8f4e7;--muted:#9fb9ac;
-  --ui:'Noto Kufi Arabic','Segoe UI',Tahoma,sans-serif;--ar:'Amiri','Noto Naskh Arabic',serif}
+  --ui:'ArDigits','Noto Kufi Arabic','Segoe UI',Tahoma,sans-serif;--ar:'ArDigits','Amiri','Noto Naskh Arabic',serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--em-950);color:var(--ink);font-family:var(--ui);font-size:15px}
 body{min-height:100vh;background:radial-gradient(ellipse at 50% -10%,rgba(243,220,146,.20),transparent 55%),linear-gradient(170deg,#2b8c67,#1c7053 55%,#155f47);background-attachment:fixed;padding-bottom:calc(24px + env(safe-area-inset-bottom));transition:padding .3s}
@@ -143,7 +146,7 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
     <div class="row3">
       <div class="field"><label>عند انتهاء السورة</label>
         <select id="repeat"><option value="stop">العودة إلى المواقيت</option><option value="next">متابعة السورة التالية</option><option value="one">تكرار السورة</option></select></div>
-      <div class="field"><label>البدء من الآية</label><input type="number" id="fromAyah" min="1" value="1" inputmode="numeric"></div>
+      <div class="field"><label>البدء من الآية</label><input type="text" id="fromAyah" value="١" inputmode="numeric" autocomplete="off"></div>
     </div>
     <div class="field"><input type="search" id="qSearch" placeholder="ابحث عن سورة بالاسم أو الرقم"></div>
     <div class="list" id="surahList"></div>
@@ -405,14 +408,15 @@ function renderSurahs() {
     .map(x => `<button class="item" data-s="${x.i}"><span class="num">${ar(x.i)}</span><span><div class="nm">${x.n}</div><div class="mt">${x.mk ? 'مكّية' : 'مدنيّة'} · ${ar(x.c)} آية</div></span><span class="go">▶</span></button>`).join('');
   renderNP();
 }
-$('qSearch').oninput = renderSurahs; renderSurahs();
+$('qSearch').oninput = renderSurahs;
+$('fromAyah').oninput = e => { e.target.value = ar(e.target.value.replace(/[^0-9٠-٩]/g, '')); }; renderSurahs();
 $('surahList').onclick = e => {
   const it = e.target.closest('.item'); if (!it) return;
   const s = +it.dataset.s, max = SURAHS[s - 1][1];
-  const a = Math.min(Math.max(1, parseInt($('fromAyah').value, 10) || 1), max);
+  const a = Math.min(Math.max(1, parseInt($('fromAyah').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10) || 1), max);
   send('quran', { s, r: +$('reciter').value, a, repeat: $('repeat').value }, { ensure: true });
   toast(`سورة ${SURAHS[s - 1][0]}${a > 1 ? ' من الآية ' + ar(a) : ''}`);
-  $('fromAyah').value = 1;
+  $('fromAyah').value = '١';
 };
 
 /* ---------------- Athkar tab ---------------- */
