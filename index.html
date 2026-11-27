@@ -911,6 +911,7 @@ Q.audio.addEventListener('timeupdate', () => {
   $('qvTime').textContent = `${fmtDur(Q.audio.currentTime)} / ${fmtDur(d)}`;
 });
 Q.audio.addEventListener('play', () => { stage.classList.remove('paused'); $('qvMsg').textContent = ''; });
+Q.audio.addEventListener('playing', () => { if (mode === 'quran') sendStatus(); });   // phone sees the real start time
 Q.audio.addEventListener('pause', () => { if (mode === 'quran' && !Q.audio.ended) stage.classList.add('paused'); });
 Q.audio.addEventListener('ended', () => {
   if (mode !== 'quran') return;

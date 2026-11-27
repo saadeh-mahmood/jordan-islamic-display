@@ -296,7 +296,7 @@ function renderNP() {
     t = `سورة ${n}`; sub = `${rc ? rc[1] : ''} · ${s.playing ? 'يُتلى الآن' : 'متوقّف مؤقتاً'} · ${fmt(pos)} / ${fmt(s.dur)}`;
     pct = s.dur ? Math.min(100, 100 * pos / s.dur) : 0;
   } else if (s.mode === 'athkar') {
-    t = s.title; sub = `الذِّكر ${ar(s.item)} من ${ar(s.items)} · ${s.playing ? 'يعمل' : 'متوقّف مؤقتاً'}`;
+    t = s.title; sub = s.items ? `الذِّكر ${ar(s.item)} من ${ar(s.items)} · ${s.playing ? 'يعمل' : 'متوقّف مؤقتاً'}` : 'جارٍ التحميل…';
     pct = s.items ? 100 * s.item / s.items : 0;
   } else {
     const left = Math.max(0, (s.left || 0) - el), h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60);
