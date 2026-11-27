@@ -1,0 +1,4 @@
+# Only the public display page is published; local watcher files stay on this PC.
+*
+!index.html
+!.gitignore
