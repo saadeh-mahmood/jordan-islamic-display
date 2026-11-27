@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#03261c">
+<meta name="theme-color" content="#1c7053">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="شاشة عمّان">
+<meta name="apple-mobile-web-app-title" content="تلفزيون المكتب">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>التحكّم بالشاشة</title>
+<title>تلفزيون المكتب</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Kufi+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
@@ -20,13 +20,14 @@
   --ui:'Noto Kufi Arabic','Segoe UI',Tahoma,sans-serif;--ar:'Amiri','Noto Naskh Arabic',serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--em-950);color:var(--ink);font-family:var(--ui);font-size:15px}
-body{min-height:100vh;background:radial-gradient(ellipse at 50% -10%,rgba(212,175,55,.18),transparent 55%),linear-gradient(170deg,var(--em-800),var(--em-950) 70%);background-attachment:fixed;padding-bottom:calc(24px + env(safe-area-inset-bottom));transition:padding .3s}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% -10%,rgba(243,220,146,.20),transparent 55%),linear-gradient(170deg,#2b8c67,#1c7053 55%,#155f47);background-attachment:fixed;padding-bottom:calc(24px + env(safe-area-inset-bottom));transition:padding .3s}
 body.np-full{padding-bottom:calc(175px + env(safe-area-inset-bottom))}
 body.np-mini{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 button{font-family:inherit;color:inherit}
 .wrap{max-width:640px;margin:0 auto;padding:0 14px}
 /* top bar */
-.top{position:sticky;top:0;z-index:10;background:rgba(3,38,28,.92);backdrop-filter:blur(10px);border-bottom:1px solid rgba(212,175,55,.25);padding:calc(10px + env(safe-area-inset-top)) 0 10px}
+#bgPattern{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.2;background-size:120px 120px}
+.top{position:sticky;top:0;z-index:10;background:rgba(14,74,55,.93);backdrop-filter:blur(10px);border-bottom:1px solid rgba(212,175,55,.25);padding:calc(10px + env(safe-area-inset-top)) 0 10px}
 .top .wrap{display:flex;align-items:center;gap:10px}
 .brand{font-family:var(--ar);font-size:24px;font-weight:700;color:var(--gold-l);flex:1;line-height:1.1}
 .brand small{display:block;font-family:var(--ui);font-size:11px;color:var(--muted);font-weight:400}
@@ -82,7 +83,7 @@ select:focus,input:focus{border-color:var(--gold)}
 .hint{font-size:12px;color:var(--muted);line-height:1.7;margin:6px 2px}
 code{background:rgba(0,0,0,.3);padding:2px 6px;border-radius:6px;direction:ltr;unicode-bidi:embed;font-size:12px;word-break:break-all}
 /* now playing */
-.np{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(3,38,28,.97);backdrop-filter:blur(12px);border-top:1px solid rgba(212,175,55,.4);padding:10px 0 calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.4);transition:transform .3s ease}
+.np{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(14,74,55,.97);backdrop-filter:blur(12px);border-top:1px solid rgba(212,175,55,.4);padding:10px 0 calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.4);transition:transform .3s ease}
 .np .wrap{position:relative}
 .np.hide{transform:translateY(115%)}
 .np-grip{width:38px;height:4px;border-radius:2px;background:rgba(212,175,55,.45);margin:0 auto 6px}
@@ -96,8 +97,8 @@ code{background:rgba(0,0,0,.3);padding:2px 6px;border-radius:6px;direction:ltr;u
 .np-bar{height:4px;border-radius:2px;background:rgba(212,175,55,.2);margin:7px 0;overflow:hidden}
 .np-fill{height:100%;width:0;background:var(--gold)}
 .ctrls{display:flex;align-items:center;justify-content:space-between;gap:4px}
-.cb{width:46px;height:46px;border-radius:50%;border:1px solid rgba(212,175,55,.35);background:rgba(0,0,0,.2);display:grid;place-items:center;cursor:pointer;font-size:16px;color:var(--gold-l)}
-.cb.main{width:58px;height:58px;background:linear-gradient(180deg,#f3dc92,#d4af37);color:var(--em-950);font-size:22px;border:0}
+.cb{width:42px;height:42px;border-radius:50%;border:1px solid rgba(212,175,55,.35);background:rgba(0,0,0,.2);display:grid;place-items:center;cursor:pointer;font-size:16px;color:var(--gold-l)}
+.cb.main{width:54px;height:54px;background:linear-gradient(180deg,#f3dc92,#d4af37);color:var(--em-950);font-size:22px;border:0}
 .cb:active{transform:scale(.92)}
 .cb svg{width:22px;height:22px;fill:currentColor}
 .vol{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
@@ -113,8 +114,9 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
 </style>
 </head>
 <body>
+<div id="bgPattern"></div>
 <div class="top"><div class="wrap">
-  <div class="brand">شاشة عمّان الإسلامية<small>جهاز التحكّم</small></div>
+  <div class="brand">تلفزيون المكتب<small>جهاز التحكّم</small></div>
   <google-cast-launcher id="castBtn" title="بثّ الشاشة إلى التلفاز"></google-cast-launcher>
   <div class="pill" id="pill"><span class="dot"></span><span id="pillT">جارٍ الاتصال…</span></div>
 </div></div>
@@ -169,13 +171,12 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
     <button class="btn primary" id="openTv">📺 افتح الشاشة على التلفاز الآن</button>
     <p class="hint">يطلب من الكمبيوتر بثّ الشاشة فوراً، حتى لو كان التلفاز يعرض شيئاً آخر. يمكنك أيضاً استخدام زر البثّ في الأعلى (متصفح كروم) للبثّ مباشرة من هذا الجهاز.</p>
     <button class="btn" id="home">🕌 العودة إلى لوحة المواقيت</button>
+    <p class="hint" style="margin-top:-2px">لا يوقف التلاوة أو الأذكار؛ تستمر في الخلفية. للإيقاف استخدم زر ■ في شريط التشغيل.</p>
     <div class="row2">
       <button class="btn" id="adhanTest">🔊 تجربة الأذان</button>
       <button class="btn" id="adhanStop">■ إيقاف الأذان</button>
     </div>
     <div class="switch"><span>رفع الأذان في أوقات الصلاة</span><input type="checkbox" id="adhanOn" checked></div>
-    <div class="switch"><span>شكل الأرقام على التلفاز</span>
-      <div class="seg" style="width:150px"><button data-dg="en">123</button><button data-dg="ar">١٢٣</button></div></div>
     <button class="btn" id="reload">↻ إعادة تحميل الشاشة</button>
     <div class="section-t">الربط</div>
     <p class="hint">رمز الربط: <code id="roomCode"></code><br>احتفظ بهذا الرابط لنفسك؛ من يملكه يستطيع التحكّم بالشاشة.</p>
@@ -190,7 +191,8 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
   <div class="np-s" id="npS"></div>
   <div class="np-bar"><div class="np-fill" id="npFill"></div></div>
   <div class="ctrls">
-    <button class="cb" data-c="stop" title="العودة إلى المواقيت"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></button>
+    <button class="cb" data-c="stop" title="إيقاف"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
+    <button class="cb" data-c="view" id="viewBtn" title="لوحة المواقيت / شاشة التشغيل"><svg viewBox="0 0 24 24" id="viewIc"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></button>
     <button class="cb" data-c="prev" title="السابق"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12l-9-6z" transform="matrix(-1 0 0 1 24 0)"/></svg></button>
     <button class="cb" data-c="ayahBack" title="الآية السابقة"><svg viewBox="0 0 24 24"><path d="M4 12l8-6v12zM12 12l8-6v12z" transform="matrix(-1 0 0 1 24 0)"/></svg></button>
     <button class="cb main" data-c="toggle" id="ppBtn" title="تشغيل / إيقاف مؤقت"><svg viewBox="0 0 24 24" id="ppIc"><path d="M8 5v14l11-7z"/></svg></button>
@@ -219,6 +221,20 @@ const FEATURED = [
 const LOCAL_OF = { 27: 'morning', 28: 'night' };   // TV fallback lists if Hisn al-Muslim is unreachable
 const REP_AR = { 2: 'مرّتين', 3: 'ثلاثَ مرّات', 4: 'أربعَ مرّات', 7: 'سبعَ مرّات', 10: 'عشرَ مرّات', 100: 'مئةَ مرّة' };
 const AR = '٠١٢٣٤٥٦٧٨٩', ar = s => String(s).replace(/\d/g, d => AR[d]);
+/* background: the classic star-and-cross (khatam) tiling seen on mosque walls (same as the TV) */
+(function mosquePattern(T = 120, color = '#f3dc92') {
+  const R = T * Math.SQRT2 / 4;
+  const star = (cx, cy, r) => {
+    const ri = r * Math.cos(Math.PI / 4) / Math.cos(Math.PI / 8), pts = [];
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, rr = k % 2 ? ri : r; pts.push((cx + rr * Math.cos(a)).toFixed(2) + ',' + (cy + rr * Math.sin(a)).toFixed(2)); }
+    return `<polygon points="${pts.join(' ')}"/>`;
+  };
+  let g = '';
+  for (const [x, y] of [[T / 2, T / 2], [0, 0], [T, 0], [0, T], [T, T]]) g += star(x, y, R) + star(x, y, R * 0.58) + `<circle cx="${x}" cy="${y}" r="${(R * 0.2).toFixed(2)}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${T}" height="${T}" viewBox="0 0 ${T} ${T}"><g fill="none" stroke="${color}" stroke-width="1.3" stroke-linejoin="round">${g}</g></svg>`;
+  document.getElementById('bgPattern').style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+})();
+
 const $ = id => document.getElementById(id);
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
              set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -316,7 +332,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------------- now playing ---------------- */
 function fmt(s) { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
+  return ar((h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0')); }
 let npWasActive = false;
 function renderNP() {
   const s = last; if (!s) return;
@@ -333,9 +349,11 @@ function renderNP() {
     const [n] = SURAHS[s.s - 1] || ['']; const rc = RECITERS.find(r => r[0] === s.r);
     const pos = s.playing ? s.pos + el : s.pos;
     t = `سورة ${n}`; sub = `${rc ? rc[1] : ''} · ${s.playing ? 'يُتلى الآن' : 'متوقّف مؤقتاً'} · ${fmt(pos)} / ${fmt(s.dur)}`;
+    if (s.view === 'dashboard') sub = 'في الخلفية · ' + sub;
     pct = s.dur ? Math.min(100, 100 * pos / s.dur) : 0;
   } else if (s.mode === 'athkar') {
     t = s.title; sub = s.items ? `الذِّكر ${ar(s.item)} من ${ar(s.items)} · ${s.playing ? 'يعمل' : 'متوقّف مؤقتاً'}` : 'جارٍ التحميل…';
+    if (s.view === 'dashboard') sub = 'في الخلفية · ' + sub;
     pct = s.items ? 100 * s.item / s.items : 0;
   } else {
     const left = Math.max(0, (s.left || 0) - el), h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60);
@@ -346,7 +364,8 @@ function renderNP() {
   document.querySelectorAll('[data-c=ayahBack],[data-c=ayahFwd]').forEach(b => b.style.visibility = s.mode === 'quran' ? 'visible' : 'hidden');
   if (typeof s.vol === 'number' && document.activeElement !== $('vol')) $('vol').value = Math.round(s.vol * 100);
   $('adhanOn').checked = s.adhan !== false;
-  document.querySelectorAll('[data-dg]').forEach(b => b.classList.toggle('on', b.dataset.dg === (s.digits || 'en')));
+  $('viewIc').innerHTML = s.view === 'dashboard' ? '<path d="M3 4h18v12H3zM8 20h8v-2H8z" fill-rule="evenodd"/>' : '<path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/>';
+  $('viewBtn').title = s.view === 'dashboard' ? 'عرض شاشة التشغيل' : 'العودة إلى لوحة المواقيت (يستمر التشغيل)';
   document.querySelectorAll('#surahList .item').forEach(it => it.classList.toggle('playing', s.mode === 'quran' && +it.dataset.s === s.s));
 }
 /* Player bar: hidden when nothing plays; a tap on any empty spot collapses it to one line; tap it to expand. */
@@ -453,11 +472,10 @@ $('aAll').onclick = () => { if (CAT) { showOnTv(0, true); toast('يُعرض عل
 /* ---------------- Screen tab ---------------- */
 $('openTv').onclick = () => { publish({ t: 'cmd', to: 'pc', id: uid(), cmd: 'cast' }); toast('طُلب من الكمبيوتر فتح الشاشة على التلفاز…', 5000);
   waitStatus('*', 45000).then(ok => toast(ok ? 'الشاشة تعمل على التلفاز' : 'لم يصل ردّ من الشاشة. هل الكمبيوتر يعمل؟', 5000)); };
-$('home').onclick = () => send('stop', {}, { ensure: false });
+$('home').onclick = () => { if (last && last.mode !== 'offline') { last = Object.assign({}, last, { view: 'dashboard', at: Date.now() }); renderNP(); } send('home'); };
 $('adhanTest').onclick = () => send('adhanTest', {}, { ensure: true });
 $('adhanStop').onclick = () => send('adhanStop');
 $('adhanOn').onchange = e => send('set', { adhan: e.target.checked });
-document.querySelectorAll('[data-dg]').forEach(b => b.onclick = () => send('set', { digits: b.dataset.dg }));
 $('reload').onclick = () => { send('reload'); toast('جارٍ إعادة تحميل الشاشة…'); };
 
 /* ---------------- transport ---------------- */
@@ -465,7 +483,12 @@ document.querySelectorAll('.ctrls .cb').forEach(b => b.onclick = () => {
   const c = b.dataset.c;
   // instant feedback; the TV's reply (about 1 s later) confirms or corrects it
   if (last && c === 'toggle') { last = Object.assign({}, last, { playing: !last.playing, pos: last.playing ? last.pos + (Date.now() - last.at) / 1000 : last.pos, at: Date.now() }); renderNP(); }
-  if (last && c === 'stop') { last = Object.assign({}, last, { mode: 'dashboard', at: Date.now() }); renderNP(); }
+  if (last && c === 'stop') { last = Object.assign({}, last, { mode: 'dashboard', view: 'dashboard', at: Date.now() }); renderNP(); }
+  if (c === 'view') {   // switch the TV between the prayer dashboard and the player; playback continues
+    const toDash = !last || last.view !== 'dashboard';
+    if (last) { last = Object.assign({}, last, { view: toDash ? 'dashboard' : last.mode, at: Date.now() }); renderNP(); }
+    send(toDash ? 'home' : 'show'); return;
+  }
   if (c === 'ayahBack') send('ayah', { d: -1 });
   else if (c === 'ayahFwd') send('ayah', { d: 1 });
   else send(c);

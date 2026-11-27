@@ -1,16 +1,31 @@
 {
-  "name": "التحكّم بشاشة عمّان",
-  "short_name": "شاشة عمّان",
-  "description": "جهاز التحكّم بشاشة المواقيت والقرآن الكريم والأذكار على التلفاز",
+  "name": "تلفزيون المكتب",
+  "short_name": "تلفزيون المكتب",
+  "description": "جهاز التحكّم بتلفزيون المكتب: المواقيت والقرآن الكريم والأذكار",
   "lang": "ar",
   "dir": "rtl",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#03261c",
-  "theme_color": "#03261c",
+  "background_color": "#1c7053",
+  "theme_color": "#1c7053",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

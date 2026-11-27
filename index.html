@@ -3,29 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>شاشة عمّان الإسلامية</title>
+<title>تلفزيون المكتب</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Noto+Kufi+Arabic:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --em-950:#021a13; --em-900:#03261c; --em-800:#063a2b; --em-700:#0a4d39; --em-600:#0f6248;
   --gold:#d4af37; --gold-l:#f3dc92; --gold-d:#9c7a1f; --ink:#f8f4e7; --muted:#a9c2b5;
   --ar:'Amiri','Noto Naskh Arabic','Scheherazade New','Traditional Arabic',serif;
   --quran:'Amiri Quran','Amiri','Noto Naskh Arabic','Scheherazade New',serif;
-  --num:'Inter','Roboto','Segoe UI','Amiri',Arial,sans-serif;
+  --num:'Noto Kufi Arabic','Amiri',sans-serif;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--em-950);color:var(--ink);cursor:default}
+html,body{margin:0;height:100%;overflow:hidden;background:#155f47;color:var(--ink);cursor:default}
 body{-webkit-font-smoothing:antialiased}
 #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;overflow:hidden;
   background:
     radial-gradient(ellipse at 50% 0%, rgba(212,175,55,.16), transparent 55%),
-    radial-gradient(ellipse at 50% 120%, rgba(15,98,72,.55), transparent 60%),
-    linear-gradient(160deg,var(--em-800),var(--em-900) 55%,var(--em-950));}
-#pattern{position:absolute;inset:-40px;opacity:.11;pointer-events:none;transition:transform 6s ease-in-out;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23d4af37' stroke-width='1.4'%3E%3Crect x='30' y='30' width='60' height='60'/%3E%3Crect x='30' y='30' width='60' height='60' transform='rotate(45 60 60)'/%3E%3Ccircle cx='60' cy='60' r='16'/%3E%3Cpath d='M0 0L30 30M120 0L90 30M0 120L30 90M120 120L90 90M60 0V17.6M60 120V102.4M0 60H17.6M120 60H102.4'/%3E%3C/g%3E%3C/svg%3E");
-  background-size:120px 120px;}
+    radial-gradient(ellipse at 50% 120%, rgba(8,60,44,.45), transparent 60%),
+    linear-gradient(160deg,#2b8c67 0%,#1f7657 45%,#155f47 100%);}
+#pattern{position:absolute;inset:-80px;opacity:.22;pointer-events:none;transition:transform 6s ease-in-out;background-size:160px 160px}
 #shift{position:absolute;inset:0;padding:30px 46px;display:grid;grid-template-rows:150px 1fr;gap:24px;transition:transform 6s ease-in-out}
 .ar{font-family:var(--ar)}
 .num{font-family:var(--num);font-variant-numeric:tabular-nums}
@@ -39,8 +37,11 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24
 .clock-wrap{text-align:center;direction:ltr}
 #clock{font-family:var(--num);font-weight:800;font-size:112px;line-height:1;letter-spacing:2px;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 30px rgba(212,175,55,.25)}
 #clock .sec{color:var(--gold);font-size:70px}
-#clock .ap{font-family:var(--ar);font-size:62px;color:var(--gold-l);margin-left:14px}
+#clock{direction:ltr}
+#clock .tm{unicode-bidi:isolate;direction:ltr}
+#clock .ap{unicode-bidi:isolate;font-family:var(--ar);font-size:62px;color:var(--gold-l);margin-right:16px}
 .place{font-family:var(--ar);font-size:32px;color:var(--gold-l);margin-top:6px}
+.place .bgnow{display:inline-block;font-size:30px;color:var(--em-950);background:linear-gradient(90deg,var(--gold-d),var(--gold-l),var(--gold-d));border-radius:12px;padding:0 18px}
 
 /* ---------- views ---------- */
 #views{position:relative;min-height:0}
@@ -356,13 +357,12 @@ if (['engine','api'].includes(params.get('src'))) { S.source = params.get('src')
 if (params.has('hijri')) { const v = parseInt(params.get('hijri'), 10); if (!isNaN(v)) { S.hijriAdj = clamp(v, -2, 2); changed = true; } }
 if (params.has('adhan')) { S.adhan = params.get('adhan') !== '0'; changed = true; }
 if (params.has('h12')) { S.h12 = params.get('h12') === '1'; changed = true; }
-if (['ar','en'].includes(params.get('digits'))) { S.digits = params.get('digits'); changed = true; }
 if (params.get('reset') === '1') { S = JSON.parse(JSON.stringify(DEFAULTS)); changed = true; }
 const saveSettings = () => LS.set('jid.settings', S);
 if (changed) saveSettings();
 const TV = params.get('tv') === '1';
 const ROOM = (params.get('room') || '').replace(/[^A-Za-z0-9_-]/g, '');
-const N = s => S.digits === 'ar' ? arDigits(s) : String(s);   // number formatting for the TV
+const N = s => arDigits(s);   // the TV always uses Arabic-Indic digits (١٢٣)
 
 /* =====================================================================
    5. ALADHAN API SYNC (once a day, cached; engine fallback)
@@ -709,16 +709,33 @@ function renderStatus() { $('status').textContent = `${state.data.source} · ${a
 /* =====================================================================
    10. MODES — dashboard / Qur'an player / athkar player
    ===================================================================== */
-let mode = 'dashboard';
+/* mode = what is playing (dashboard = nothing); view = what the screen shows.
+   "Home" from the phone shows the prayer dashboard while a recitation/athkar keeps playing. */
+let mode = 'dashboard', view = 'dashboard';
+function setView(v) {
+  if (v === view) return;
+  view = v; stage.dataset.mode = v;
+  if (v === 'dashboard') { lastVerse = -1; renderVerse(true); }
+  if (v === 'quran' && Q.cur >= 0) showAyah(Q.cur, true);
+  renderBg(); sendStatus();
+}
 function setMode(m) {
-  if (m === mode) return;
+  if (m === mode) { setView(m); return; }
   // leaving a player also cancels anything it is still loading (token bump), so audio can't start late
   if (m !== 'quran') { Q.token++; Q.audio.pause(); Q.pendingSeek = 0; Stream.stop(); Q.url = ''; }
   if (m !== 'athkar') { A.token++; A.itemTok++; clearTimeout(A.timer); A.audio.pause(); }
-  mode = m; stage.dataset.mode = m;
+  mode = m; view = m; stage.dataset.mode = m;
   stage.classList.remove('paused');
   if (m === 'dashboard') { lastVerse = -1; renderVerse(true); }
-  sendStatus();
+  renderBg(); sendStatus();
+}
+/* while something plays behind the dashboard, the line under the clock says what it is */
+let lastBg = '';
+function renderBg() {
+  let html = 'عمّان · الأردن';
+  if (view === 'dashboard' && mode === 'quran' && Q.s) html = `<span class="bgnow">${Q.audio.paused ? '⏸' : '▶'} سورة ${SURAHS[Q.s - 1][0]} · ${RECITERS[Q.r] ? RECITERS[Q.r][0] : ''}</span>`;
+  if (view === 'dashboard' && mode === 'athkar') html = `<span class="bgnow">${A.paused ? '⏸' : '▶'} ${A.title}</span>`;
+  if (html !== lastBg) { lastBg = html; document.querySelector('.place').innerHTML = html; }
 }
 
 /* ---------------- In-page MP3 streaming ----------------
@@ -928,7 +945,7 @@ async function playAthkar(c, title, local, opts = {}) {
   const start = Math.max(0, parseInt(opts.i, 10) || 0);
   if (mode === 'athkar' && c && A.c === c && A.items.length && !A.local) {
     A.title = title || A.title; A.auto = opts.auto === true; A.withAudio = opts.audio !== false; A.paused = false;
-    stage.classList.remove('paused'); $('avTitle').textContent = A.title;
+    stage.classList.remove('paused'); $('avTitle').textContent = A.title; setView('athkar');
     showItem(Math.min(start, A.items.length - 1)); return;
   }
   const token = ++A.token;
@@ -1032,14 +1049,14 @@ function publish(obj) {
   Relay.client.publish(TOPIC.status, JSON.stringify(obj), { qos: 1, retain: true });
 }
 function snapshot() {
-  const o = { t: 'status', iid: Relay.iid, mode, vol: S.qvol, digits: S.digits, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck,
+  const o = { t: 'status', iid: Relay.iid, mode, view, vol: S.qvol, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck,
               adh: Audio_.diag(), rc: Relay.reconnects };
   if (mode === 'quran') Object.assign(o, { s: Q.s, r: Q.r, ayah: Q.cur + 1, total: Q.verses.length, playing: !Q.audio.paused,
     pos: Math.round(Q.audio.currentTime || 0), dur: Math.round(Q.audio.duration || 0),
     diag: { how: Q.how, rs: Q.audio.readyState, ns: Q.audio.networkState, err: Q.audio.error ? Q.audio.error.code : 0, ev: Q.lastEv, rec: Q.recoveries,
             buf: Q.audio.buffered.length ? Math.round(Q.audio.buffered.end(Q.audio.buffered.length - 1)) : 0, muted: Q.audio.muted, v: Q.audio.volume } });
   if (mode === 'athkar') Object.assign(o, { c: A.c, title: A.title, item: A.i + 1, items: A.items.length, playing: !A.paused, auto: A.auto });
-  if (mode === 'dashboard') { const a = amman(); const nx = nextPrayer(a.h * 3600 + a.mi * 60 + a.s); o.next = nameOf(nx.k, !nx.tomorrow && state.friday); o.left = nx.at - (a.h * 3600 + a.mi * 60 + a.s); }
+  if (mode === 'dashboard' || view === 'dashboard') { const a = amman(); const nx = nextPrayer(a.h * 3600 + a.mi * 60 + a.s); o.next = nameOf(nx.k, !nx.tomorrow && state.friday); o.left = nx.at - (a.h * 3600 + a.mi * 60 + a.s); }
   return o;
 }
 function sendStatus() { if (!ROOM) return; clearTimeout(statusTimer); statusTimer = setTimeout(() => { publish(snapshot()); lastAck = null; }, 400); }
@@ -1056,12 +1073,13 @@ function handleCommand(m) {
     case 'next': step(1); if (mode === 'quran') return; break;
     case 'prev': step(-1); if (mode === 'quran') return; break;
     case 'ayah': quranSeekAyah(+m.d || 1); break;
-    case 'stop': setMode('dashboard'); Audio_.stop(); break;
+    case 'home': if (mode !== 'dashboard') setView('dashboard'); break;      // keep playing, show prayer times
+    case 'show': setView(mode); break;                                       // back to the player screen
+    case 'stop': setMode('dashboard'); Audio_.stop(); break;                 // end playback
     case 'vol': S.qvol = clamp(+m.v, 0, 1); Q.audio.volume = A.audio.volume = S.qvol; S.volume = S.qvol; saveSettings(); break;
     case 'adhanTest': setMode('dashboard'); Audio_.play(m.src || 0); setTimeout(sendStatus, 6000); break;
     case 'adhanStop': Audio_.stop(); break;
     case 'set':
-      if (['ar','en'].includes(m.digits)) S.digits = m.digits;
       if (typeof m.adhan === 'boolean') S.adhan = m.adhan;
       if (['stop','one','next'].includes(m.repeat)) S.repeat = m.repeat;
       saveSettings(); state.iso = null; break;
@@ -1125,16 +1143,34 @@ function tick() {
   const secs = a.h * 3600 + a.mi * 60 + a.s;
   let hh = a.h, suffix = '';
   if (S.h12) { suffix = `<span class="ap">${a.h < 12 ? 'ص' : 'م'}</span>`; hh = a.h % 12 || 12; }
-  $('clock').innerHTML = `${N((S.h12 ? hh : pad(hh)) + ':' + pad(a.mi))}<span class="sec">${N(':' + pad(a.s))}</span>${suffix}`;
+  // Arabic reading order: "٢:٥٥:٢٠ م" → the ص/م marker sits to the left of the time
+  $('clock').innerHTML = `${suffix}<span class="tm">${N((S.h12 ? hh : pad(hh)) + ':' + pad(a.mi))}<span class="sec">${N(':' + pad(a.s))}</span></span>`;
   renderPrayer(secs);
   checkAdhan(secs);
-  if (mode === 'dashboard') renderVerse();
+  if (view === 'dashboard') renderVerse();
+  renderBg();
   if (a.s === 0 && a.mi % 30 === 0 && !LS.get(apiKey(a.iso))) syncApi(a).then(ok => { if (ok) { state.data = dayData(a); buildTiles(); } renderStatus(); });
   // TV mode: refresh daily at 02:30 to keep a long-running receiver healthy (never mid-recitation)
   if (TV && a.h === 2 && a.mi === 30 && a.s === 0 && navigator.onLine && mode === 'dashboard') setTimeout(() => location.reload(), 1500);
   if (a.s === 0) renderStatus();
 }
 function loop() { tick(); setTimeout(loop, 1000 - (Date.now() % 1000) + 5); }
+
+/* ---- background: the classic star-and-cross (khatam) tiling seen on mosque walls ---- */
+function mosquePattern(T = 160, color = '#f3dc92') {
+  const R = T * Math.SQRT2 / 4;                       // 8-pointed stars meet tip to tip along the diagonals
+  const star = (cx, cy, r) => {
+    const ri = r * Math.cos(Math.PI / 4) / Math.cos(Math.PI / 8), pts = [];
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, rr = k % 2 ? ri : r; pts.push((cx + rr * Math.cos(a)).toFixed(2) + ',' + (cy + rr * Math.sin(a)).toFixed(2)); }
+    return `<polygon points="${pts.join(' ')}"/>`;
+  };
+  let g = '';
+  for (const [x, y] of [[T / 2, T / 2], [0, 0], [T, 0], [0, T], [T, T]]) g += star(x, y, R) + star(x, y, R * 0.58);
+  for (const [x, y] of [[T / 2, T / 2], [0, 0], [T, 0], [0, T], [T, T]]) g += `<circle cx="${x}" cy="${y}" r="${(R * 0.2).toFixed(2)}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${T}" height="${T}" viewBox="0 0 ${T} ${T}"><g fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round">${g}</g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+$('pattern').style.backgroundImage = mosquePattern();
 
 /* ---- burn-in protection: shift 2–4 px every 10 minutes ---- */
 const SHIFTS = [[0,0],[3,-2],[-2,3],[-3,-3],[2,4],[4,1],[-4,2],[1,-4],[-1,3]];
@@ -1162,13 +1198,12 @@ function renderSettings() {
     <div class="row">
       <label><input type="checkbox" id="adhanChk" ${S.adhan ? 'checked' : ''}> صوت الأذان</label>
       <label><input type="checkbox" id="h12Chk" ${S.h12 ? 'checked' : ''}> نظام ١٢ ساعة</label>
-      <label><input type="checkbox" id="digChk" ${S.digits === 'ar' ? 'checked' : ''}> أرقام عربية ١٢٣</label>
     </div>
     <div class="row">
       <button class="btn" id="sTest">🔊 تجربة الأذان</button><button class="btn" id="sStop">■ إيقاف</button>
       <button class="btn" id="sReset">استعادة الافتراضي</button><button class="btn primary" id="sClose">تم</button>
     </div>
-    <p class="hint">يمكن أيضاً استخدام معاملات الرابط مثل <code>?fajr=0&amp;maghrib=1&amp;isha=-1</code> و <code>?src=api</code> و <code>?hijri=-1</code> و <code>?digits=ar</code> و <code>?adhan=0</code><br>
+    <p class="hint">يمكن أيضاً استخدام معاملات الرابط مثل <code>?fajr=0&amp;maghrib=1&amp;isha=-1</code> و <code>?src=api</code> و <code>?hijri=-1</code> و <code>?adhan=0</code><br>
     الفجر ${arDigits(CFG.fajrAngle)}° · العشاء ${arDigits(CFG.ishaAngle)}° · العصر شافعي · الظهر +${arDigits(CFG.dhuhrMin)} د · المغرب +${arDigits(CFG.maghribMin)} د · الارتفاع ${arDigits(CFG.elevation)} م</p>`;
   $('srcSel').value = S.source;
   $('settingsPanel').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; S.offsets[k] = clamp(S.offsets[k] + +b.dataset.d, -5, 5); applySettings(); });
@@ -1177,7 +1212,6 @@ function renderSettings() {
   $('hp').onclick = () => { S.hijriAdj = clamp(S.hijriAdj + 1, -2, 2); applySettings(); };
   $('adhanChk').onchange = e => { S.adhan = e.target.checked; saveSettings(); };
   $('h12Chk').onchange = e => { S.h12 = e.target.checked; applySettings(); };
-  $('digChk').onchange = e => { S.digits = e.target.checked ? 'ar' : 'en'; applySettings(); };
   $('sTest').onclick = () => { Audio_.unlock(); Audio_.play(); };
   $('sStop').onclick = () => Audio_.stop();
   $('sReset').onclick = () => { S = JSON.parse(JSON.stringify(DEFAULTS)); applySettings(); };
