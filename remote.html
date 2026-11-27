@@ -58,6 +58,22 @@ select:focus,input:focus{border-color:var(--gold)}
 .cat-head{position:sticky;top:calc(58px + env(safe-area-inset-top));z-index:5;display:flex;align-items:center;gap:12px;padding:10px 0;background:linear-gradient(180deg,var(--em-900) 70%,transparent)}
 .back{border:1px solid rgba(212,175,55,.45);background:rgba(0,0,0,.25);color:var(--gold-l);border-radius:12px;padding:7px 12px;font-size:14px;font-weight:700;cursor:pointer}
 .cat-t{font-family:var(--ar);font-size:26px;font-weight:700;color:var(--gold-l)}
+.iq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.iqr{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:12px;border:1px solid rgba(212,175,55,.2);background:rgba(3,38,28,.55)}
+.iqr .nm{font-family:var(--ar);font-size:18px;font-weight:700;color:var(--gold-l)}
+.iqr .st{display:flex;align-items:center;gap:6px}
+.iqr button{width:30px;height:30px;border-radius:50%;border:1px solid rgba(212,175,55,.45);background:rgba(0,0,0,.2);color:var(--gold-l);font-size:18px;cursor:pointer;line-height:1}
+.iqr b{min-width:28px;text-align:center;font-size:17px}
+.dod{border-radius:18px;border:1px solid var(--gold);background:linear-gradient(180deg,rgba(15,98,72,.8),rgba(3,38,28,.85));padding:14px 16px;margin-bottom:14px}
+.dod-t{font-size:13px;color:var(--gold);font-weight:700;margin-bottom:4px}
+.dod-x{font-family:var(--ar);font-size:21px;line-height:1.9;color:var(--ink)}
+.dod-n{font-size:12px;color:var(--muted);margin:4px 0 10px}
+.dod .btn{margin:0}
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet-c{width:min(640px,100%);background:linear-gradient(180deg,#1c7053,#0e4a37);border-top:1px solid var(--gold);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet-t{font-family:var(--ar);font-size:22px;color:var(--gold-l);text-align:center;margin-bottom:12px}
+.item .mt .res{color:var(--gold);font-weight:700}
 .dk{display:block;width:100%;text-align:right;cursor:pointer;padding:14px 14px 12px;border-radius:16px;border:1px solid rgba(212,175,55,.2);background:linear-gradient(180deg,rgba(10,77,57,.55),rgba(3,38,28,.65));position:relative}
 .dk:active{transform:scale(.99);background:rgba(212,175,55,.15)}
 .dk.playing{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset,0 0 18px rgba(212,175,55,.25)}
@@ -155,6 +171,8 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
   <!-- ===== Athkar ===== -->
   <section class="panel" id="p-athkar">
     <div id="aHome">
+      <div class="dod"><div class="dod-t">ذكر اليوم</div><div class="dod-x" id="dodText"></div><div class="dod-n" id="dodNote"></div>
+        <button class="btn primary" id="dodShow">عرض على التلفاز</button></div>
       <div class="grid" id="featured"></div>
       <div class="switch"><span>تشغيل صوت الذِّكر على التلفاز</span><input type="checkbox" id="aAudio" checked></div>
       <div class="section-t">حصن المسلم كاملاً</div>
@@ -180,6 +198,11 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
       <button class="btn" id="adhanStop">■ إيقاف الأذان</button>
     </div>
     <div class="switch"><span>رفع الأذان في أوقات الصلاة</span><input type="checkbox" id="adhanOn" checked></div>
+    <div class="section-t">الإقامة · عدد الدقائق بعد الأذان</div>
+    <div class="iq" id="iqGrid"></div>
+    <div class="switch"><span>الوضع الليلي<br><small style="color:var(--muted)">تخفيف إضاءة الشاشة بعد العشاء بساعة حتى الفجر</small></span><input type="checkbox" id="nightOn" checked></div>
+    <div class="switch"><span>وضع رمضان</span>
+      <div class="seg" style="width:210px"><button data-rm="auto">تلقائي</button><button data-rm="on">تشغيل</button><button data-rm="off">إيقاف</button></div></div>
     <button class="btn" id="reload">↻ إعادة تحميل الشاشة</button>
     <div class="section-t">الربط</div>
     <p class="hint">رمز الربط: <code id="roomCode"></code><br>احتفظ بهذا الرابط لنفسك؛ من يملكه يستطيع التحكّم بالشاشة.</p>
@@ -206,6 +229,12 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
 </div></div>
 
 <div class="toast" id="toast"></div>
+<div class="sheet" id="sheet" hidden><div class="sheet-c">
+  <div class="sheet-t" id="sheetT"></div>
+  <button class="btn primary" id="sheetA"></button>
+  <button class="btn" id="sheetB">البدء من أول السورة</button>
+  <button class="btn" id="sheetX">إلغاء</button>
+</div></div>
 
 <script>
 (() => {
@@ -273,12 +302,13 @@ function toast(t, ms = 3000) { const el = $('toast'); el.textContent = t; el.cla
 let last = null, lastAt = 0;           // last status from the TV
 const waiters = new Map();
 const TOPIC = { cmd: `jid/${ROOM}/cmd`, status: `jid/${ROOM}/status` };
-let client = null;
+let client = null;            // the first broker's client (used for "am I online" checks)
+const clients = [];             // HiveMQ + EMQX: commands go to both, status comes from both
+const bstate = [];              // latest status seen on each broker
 const tvOffline = () => !last || last.mode === 'offline';
 function publish(obj) {
   obj.ts = Date.now();
-  if (!client) return;
-  client.publish(TOPIC.cmd, JSON.stringify(obj), { qos: 1 });   // queued by mqtt.js if we're momentarily offline
+  clients.forEach(c => c.publish(TOPIC.cmd, JSON.stringify(obj), { qos: 1 }));   // the TV ignores the duplicate by id
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
 function waitStatus(id, ms) {
@@ -297,7 +327,7 @@ async function send(cmd, args = {}, { ensure = false } = {}) {
     if (await waitStatus('*', 45000)) toast('تم فتح الشاشة على التلفاز');
     else { setPill('', 'الشاشة غير مفتوحة'); toast('تعذّر الوصول إلى الشاشة. تأكّد أن الكمبيوتر يعمل، أو استخدم زر البثّ.', 6000); }
   };
-  if (ensure && tvOffline() && client && client.connected && last) return openViaPc();   // known offline: don't wait
+  if (ensure && tvOffline() && clients.some(c => c.connected) && last) return openViaPc();   // known offline: don't wait
   publish(msg);
   if (await waitStatus(id, 2500)) return;
   publish(Object.assign({}, msg));             // same id: the TV ignores it if the first one did arrive
@@ -306,6 +336,7 @@ async function send(cmd, args = {}, { ensure = false } = {}) {
   setPill('', 'لم تستجب الشاشة');
 }
 function onStatus(s) {
+  if (s && s.mode !== 'offline') { renderSettingsFromTv(s); noteResume(s); }
   // an "offline" notice from an older copy of the TV page (e.g. after a reload) must not hide the live one
   if (s.mode === 'offline' && last && last.mode !== 'offline' && last.iid && s.iid !== last.iid && Date.now() - lastAt < 120000) return;
   last = s; lastAt = Date.now();
@@ -315,14 +346,30 @@ function onStatus(s) {
   setPill('on', 'الشاشة متصلة');
   renderNP();
 }
-const MQTT_URL = 'wss://broker.hivemq.com:8884/mqtt';
+const MQTT_URLS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+/* The TV counts as online if ANY broker has a live status from it; an "offline" notice from one broker
+   (e.g. the TV lost only that connection) doesn't hide a live status arriving through the other. */
+function onRaw(i, m) {
+  if (!m || m.t !== 'status') return;
+  if (m.mode !== 'offline') {
+    if (m.ack && waiters.has(m.ack)) waiters.get(m.ack)();
+    if (waiters.has('*')) waiters.get('*')();
+  }
+  const prev = bstate[i];
+  if (prev && prev.mode !== 'offline' && m.mode !== 'offline' && m.at < prev.at) return;
+  bstate[i] = m;
+  const live = bstate.filter(x => x && x.mode !== 'offline');
+  const eff = live.length ? live.reduce((a, b) => (a.at >= b.at ? a : b)) : bstate.find(Boolean);
+  if (eff && (!last || eff !== last)) onStatus(eff);
+}
 function connect() {
   if (!ROOM || !window.mqtt) return;
-  client = mqtt.connect(MQTT_URL, { clientId: 'jid-remote-' + uid(), clean: true, keepalive: 30, reconnectPeriod: 1500, connectTimeout: 10000, resubscribe: true });
-  client.on('connect', () => { client.subscribe(TOPIC.status, { qos: 1 }); if (!last) setPill('wait', 'جارٍ الاتصال بالشاشة…'); });
-  client.on('offline', () => setPill('', 'لا يوجد اتصال بالإنترنت'));
-  client.on('message', (topic, payload) => {
-    try { const m = JSON.parse(payload.toString()); if (m.t === 'status' && (!last || m.at >= last.at || m.mode === 'offline' || last.mode === 'offline')) onStatus(m); } catch {}
+  MQTT_URLS.forEach((url, i) => {
+    const c = mqtt.connect(url, { clientId: 'jid-remote-' + uid(), clean: true, keepalive: 30, reconnectPeriod: 1500, connectTimeout: 10000, resubscribe: true });
+    clients.push(c); if (i === 0) client = c;
+    c.on('connect', () => { c.subscribe(TOPIC.status, { qos: 1 }); if (!last) setPill('wait', 'جارٍ الاتصال بالشاشة…'); });
+    c.on('offline', () => { if (!clients.some(x => x.connected)) setPill('', 'لا يوجد اتصال بالإنترنت'); });
+    c.on('message', (topic, payload) => { try { onRaw(i, JSON.parse(payload.toString())); } catch {} });
   });
 }
 function setPill(cls, text) { const p = $('pill'); p.className = 'pill ' + cls; $('pillT').textContent = text; }
@@ -330,7 +377,7 @@ setTimeout(() => { if (!last) setPill('', 'الشاشة غير مفتوحة'); }
 // phones freeze background tabs: when the remote comes back, make sure we're connected and refresh
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !ROOM || !client) return;
-  if (!client.connected) client.reconnect(); else if (!tvOffline()) send('ping');
+  clients.forEach(c => { if (!c.connected) c.reconnect(); }); if (!tvOffline()) send('ping');
 });
 
 /* ---------------- now playing ---------------- */
@@ -405,7 +452,8 @@ function renderSurahs() {
   const q = normalize($('qSearch').value.trim());
   $('surahList').innerHTML = SURAHS.map(([n, c, mk], i) => ({ n, c, mk, i: i + 1 }))
     .filter(x => !q || normalize(x.n).includes(q) || String(x.i) === q || ar(x.i) === q)
-    .map(x => `<button class="item" data-s="${x.i}"><span class="num">${ar(x.i)}</span><span><div class="nm">${x.n}</div><div class="mt">${x.mk ? 'مكّية' : 'مدنيّة'} · ${ar(x.c)} آية</div></span><span class="go">▶</span></button>`).join('');
+    .map(x => { const r = (LS.get('jidr.resume', {}))[x.i];
+      return `<button class="item" data-s="${x.i}"><span class="num">${ar(x.i)}</span><span><div class="nm">${x.n}</div><div class="mt">${x.mk ? 'مكّية' : 'مدنيّة'} · ${ar(x.c)} آية${r ? ` · <span class="res">توقّفت عند الآية ${ar(r)}</span>` : ''}</div></span><span class="go">▶</span></button>`; }).join('');
   renderNP();
 }
 $('qSearch').oninput = renderSurahs;
@@ -413,10 +461,14 @@ $('fromAyah').oninput = e => { e.target.value = ar(e.target.value.replace(/[^0-9
 $('surahList').onclick = e => {
   const it = e.target.closest('.item'); if (!it) return;
   const s = +it.dataset.s, max = SURAHS[s - 1][1];
-  const a = Math.min(Math.max(1, parseInt($('fromAyah').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10) || 1), max);
-  send('quran', { s, r: +$('reciter').value, a, repeat: $('repeat').value }, { ensure: true });
-  toast(`سورة ${SURAHS[s - 1][0]}${a > 1 ? ' من الآية ' + ar(a) : ''}`);
-  $('fromAyah').value = '١';
+  const typed = Math.min(Math.max(1, parseInt($('fromAyah').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10) || 1), max);
+  const go = a => {
+    send('quran', { s, r: +$('reciter').value, a, repeat: $('repeat').value }, { ensure: true });
+    toast(`سورة ${SURAHS[s - 1][0]}${a > 1 ? ' من الآية ' + ar(a) : ''}`);
+    $('fromAyah').value = '١';
+  };
+  const saved = (LS.get('jidr.resume', {}))[s];
+  if (typed === 1 && saved > 1 && saved < max) askResume(s, saved, go); else go(typed);
 };
 
 /* ---------------- Athkar tab ---------------- */
@@ -481,6 +533,70 @@ $('adhanTest').onclick = () => send('adhanTest', {}, { ensure: true });
 $('adhanStop').onclick = () => send('adhanStop');
 $('adhanOn').onchange = e => send('set', { adhan: e.target.checked });
 $('reload').onclick = () => { send('reload'); toast('جارٍ إعادة تحميل الشاشة…'); };
+
+
+/* ---------------- dhikr of the day (changes every day, same for everyone) ---------------- */
+const DHIKR_OF_DAY = [
+  ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ', 'كلمتان خفيفتان على اللسان، ثقيلتان في الميزان', 1],
+  ['لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', 'من قالها عشر مرات كان كمن أعتق أربعة أنفس من ولد إسماعيل', 10],
+  ['أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ', 'غُفر له وإن كان فرّ من الزحف', 3],
+  ['لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'كنز من كنوز الجنة', 1],
+  ['اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ', 'من صلّى عليّ صلاةً صلّى الله عليه بها عشراً', 10],
+  ['سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ', 'أحبّ الكلام إلى الله', 1],
+  ['رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', 'أكثر دعاء النبي ﷺ', 1],
+  ['يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ', 'كان النبي ﷺ يكثر أن يقولها', 1],
+  ['اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ', 'ما سُئل الله شيئاً أحبّ إليه من العافية', 1],
+  ['حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ', 'قالها إبراهيم عليه السلام حين أُلقي في النار', 1],
+  ['لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ', 'دعوة ذي النون، لم يدعُ بها مسلم في شيء إلا استجاب الله له', 1],
+  ['رَبِّ اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ', 'دعاء إبراهيم عليه السلام', 1],
+  ['اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ', 'أوصى بها النبي ﷺ معاذاً دبر كل صلاة', 1],
+  ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ', 'كلمات تعدل الكثير من الذكر', 3]
+];
+const dod = (() => { const n = new Date(); return DHIKR_OF_DAY[Math.floor(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / 86400000) % DHIKR_OF_DAY.length]; })();
+$('dodText').textContent = dod[0];
+$('dodNote').textContent = dod[1] + (dod[2] > 1 ? ` · ${repText(dod[2])}` : '');
+$('dodShow').onclick = () => { send('dhikr', { text: dod[0], rep: dod[2], title: 'ذكر اليوم' }, { ensure: true }); toast('ذكر اليوم على التلفاز'); };
+
+/* ---------------- iqama / night mode / Ramadan settings ---------------- */
+const IQ_KEYS = [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['jumuah', 'الجمعة'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
+let iq = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15, jumuah: 30 }, iqTouched = 0, iqTimer = null;
+function renderIq() {
+  $('iqGrid').innerHTML = IQ_KEYS.map(([k, n]) => `<div class="iqr"><span class="nm">${n}</span><span class="st">` +
+    `<button data-iq="${k}" data-d="1">+</button><b>${ar(iq[k])}</b><button data-iq="${k}" data-d="-1">−</button></span></div>`).join('');
+}
+renderIq();
+$('iqGrid').onclick = e => {
+  const b = e.target.closest('[data-iq]'); if (!b) return;
+  const k = b.dataset.iq; iq[k] = Math.max(0, Math.min(60, iq[k] + (+b.dataset.d) * (iq[k] >= 10 || +b.dataset.d > 0 && iq[k] >= 9 ? 1 : 1)));
+  iqTouched = Date.now(); renderIq();
+  clearTimeout(iqTimer); iqTimer = setTimeout(() => send('set', { iqama: iq }), 700);
+};
+$('nightOn').onchange = e => send('set', { night: e.target.checked });
+document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-rm]').forEach(x => x.classList.toggle('on', x === b)); send('set', { ramadan: b.dataset.rm });
+});
+function renderSettingsFromTv(s) {
+  if (s.iqama && Date.now() - iqTouched > 3000) { iq = Object.assign(iq, s.iqama); renderIq(); }
+  if (typeof s.night === 'boolean') $('nightOn').checked = s.night;
+  if (s.ramadan) document.querySelectorAll('[data-rm]').forEach(x => x.classList.toggle('on', x.dataset.rm === s.ramadan));
+}
+
+/* ---------------- resume where you left off ---------------- */
+function noteResume(s) {
+  if (!s || s.mode !== 'quran' || !s.s || !s.total) return;
+  const R = LS.get('jidr.resume', {}), before = R[s.s];
+  if (s.ayah >= s.total) delete R[s.s]; else if (s.ayah > 1) R[s.s] = s.ayah;
+  LS.set('jidr.resume', R);
+  if (R[s.s] !== before) renderSurahs();
+}
+function askResume(s, a, go) {
+  $('sheetT').textContent = `سورة ${SURAHS[s - 1][0]}`;
+  $('sheetA').textContent = `متابعة من الآية ${ar(a)}`;
+  $('sheet').hidden = false;
+  $('sheetA').onclick = () => { $('sheet').hidden = true; go(a); };
+  $('sheetB').onclick = () => { $('sheet').hidden = true; go(1); };
+  $('sheetX').onclick = () => { $('sheet').hidden = true; };
+}
 
 /* ---------------- transport ---------------- */
 document.querySelectorAll('.ctrls .cb').forEach(b => b.onclick = () => {
