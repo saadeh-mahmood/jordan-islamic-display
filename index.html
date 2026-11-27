@@ -724,8 +724,26 @@ function setMode(m) {
 }
 
 /* ---------------- Qur'an player ---------------- */
-const Q = { audio: new Audio(), s: 0, r: 7, verses: [], times: [], cur: -1, token: 0, pendingSeek: 0 };
-Q.audio.preload = 'auto';
+const Q = { audio: new Audio(), s: 0, r: 7, verses: [], times: [], cur: -1, token: 0, pendingSeek: 0,
+            lastT: -1, stuck: 0, recoveries: 0, lastEv: '' };
+Q.audio.preload = 'metadata';
+['waiting','stalled','suspend','playing','canplay','emptied','abort','error','seeking','seeked'].forEach(ev =>
+  Q.audio.addEventListener(ev, () => { Q.lastEv = ev + '@' + Math.round(Q.audio.currentTime || 0); }));
+/* Stall watchdog: the Chromecast's media pipeline sometimes freezes on long files while still reporting
+   "playing". If time hasn't moved for 8 s, reload the stream and continue from the same spot. */
+setInterval(() => {
+  if (mode !== 'quran' || Q.audio.paused || Q.audio.ended || !Q.audio.src) { Q.stuck = 0; Q.lastT = -1; return; }
+  const t = Q.audio.currentTime;
+  if (Math.abs(t - Q.lastT) < 0.05) Q.stuck += 2; else Q.stuck = 0;
+  Q.lastT = t;
+  if (Q.stuck >= 8) {
+    Q.stuck = 0; Q.recoveries++;
+    const src = Q.audio.src;
+    Q.pendingSeek = t + 0.01;
+    Q.audio.src = src; Q.audio.load();   // same URL + load() = fresh connection, keeps the error handler quiet
+    Q.audio.play().catch(() => {});
+  }
+}, 2000);
 function ayahHTML(i) { return `${Q.verses[i] || ''} <span class="ayah-no">﴿${arDigits(i + 1)}﴾</span>`; }
 function showAyah(i, instant) {
   if (i === Q.cur && !instant) return;
@@ -886,7 +904,9 @@ function publish(obj) {
 function snapshot() {
   const o = { t: 'status', mode, vol: S.qvol, digits: S.digits, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck };
   if (mode === 'quran') Object.assign(o, { s: Q.s, r: Q.r, ayah: Q.cur + 1, total: Q.verses.length, playing: !Q.audio.paused,
-    pos: Math.round(Q.audio.currentTime || 0), dur: Math.round(Q.audio.duration || 0) });
+    pos: Math.round(Q.audio.currentTime || 0), dur: Math.round(Q.audio.duration || 0),
+    diag: { rs: Q.audio.readyState, ns: Q.audio.networkState, err: Q.audio.error ? Q.audio.error.code : 0, ev: Q.lastEv, rec: Q.recoveries,
+            buf: Q.audio.buffered.length ? Math.round(Q.audio.buffered.end(Q.audio.buffered.length - 1)) : 0, muted: Q.audio.muted, v: Q.audio.volume } });
   if (mode === 'athkar') Object.assign(o, { title: A.title, item: A.i + 1, items: A.items.length, playing: !A.paused });
   if (mode === 'dashboard') { const a = amman(); const nx = nextPrayer(a.h * 3600 + a.mi * 60 + a.s); o.next = nameOf(nx.k, !nx.tomorrow && state.friday); o.left = nx.at - (a.h * 3600 + a.mi * 60 + a.s); }
   return o;
