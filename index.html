@@ -554,7 +554,7 @@ const Audio_ = (() => {
       if (i >= ADHAN_SOURCES.length) { playing = false; st = 'chime'; chime(); return; }
       if (el) { el.onerror = null; el.onended = null; try { el.pause(); } catch {} }
       srcIdx = i; st = 'loading';
-      el = new Audio(); el.preload = 'auto'; el.volume = Math.max(0.05, S.volume); el.src = ADHAN_SOURCES[i++];
+      el = new Audio(); el.preload = 'metadata'; el.volume = Math.max(0.05, S.volume); el.src = ADHAN_SOURCES[i++];
       const me = el;
       el.onerror = () => { if (me === el) tryNext('err' + (me.error ? me.error.code : '')); };
       el.onplaying = () => { if (me === el) { st = 'playing'; clearTimeout(startTimer); } };
@@ -566,7 +566,23 @@ const Audio_ = (() => {
     tryNext();
   }
   function stop() { playing = false; clearTimeout(startTimer); if (el) { el.onerror = null; el.onended = null; try { el.pause(); } catch {} el = null; } if (st === 'playing' || st === 'loading') st = 'stopped'; }
-  const diag = () => ({ st, i: srcIdx, t: el ? Math.round(el.currentTime) : 0, rs: el ? el.readyState : 0, v: el ? el.volume : 0, err: lastErr });
+  // stall watchdog (the Chromecast sometimes freezes a stream after ~7 s while still "playing"):
+  // reload the same file at the same spot; after 3 rescues at one spot, try the next source
+  let lastT = -1, stuck = 0, rescues = 0, rescueAt = -1;
+  setInterval(() => {
+    if (!el || !playing || st !== 'playing' || el.paused || el.ended) { stuck = 0; lastT = -1; return; }
+    const t = el.currentTime;
+    stuck = Math.abs(t - lastT) < 0.05 ? stuck + 2 : 0; lastT = t;
+    if (stuck < 6) return;
+    stuck = 0; rescues++;
+    if (Math.abs(t - rescueAt) < 1 && rescues % 3 === 0) { lastErr = `${srcIdx}:stall`; el.onerror(); return; }
+    rescueAt = t;
+    const me = el, src = el.src;
+    me.src = src; me.load();
+    me.addEventListener('loadedmetadata', () => { try { me.currentTime = t + 0.01; } catch {} }, { once: true });
+    me.play().catch(() => {});
+  }, 2000);
+  const diag = () => ({ st, i: srcIdx, t: el ? Math.round(el.currentTime) : 0, rs: el ? el.readyState : 0, v: el ? el.volume : 0, err: lastErr, rescues });
   function unlock() {
     ensureCtx();
     try {
