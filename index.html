@@ -571,6 +571,7 @@ const Audio_ = (() => {
     stuck = Math.abs(t - lastT) < 0.05 ? stuck + 1 : 0; lastT = t;
     if (stuck < 3) return;
     stuck = 0; rescues++;
+    if (el.buffered.length && el.buffered.end(el.buffered.length - 1) - t > 1.5 && requestAppRestart({ cmd: 'adhanTest', src: srcIdx })) { lastErr = `${srcIdx}:output-stall`; stop(); return; }
     if (Math.abs(t - rescueAt) < 1 && rescues % 3 === 0) { lastErr = `${srcIdx}:stall`; el.onerror(); return; }
     rescueAt = t;
     const me = el, src = el.src;
@@ -808,13 +809,36 @@ Q.audio.addEventListener('seeking', () => {
   const t = Q.audio.currentTime;
   if (!Stream.inBuffer(t)) { const wasPlaying = !Q.audio.paused; startQuranAudio(t).then(() => { if (wasPlaying) Q.audio.play().catch(() => {}); }); }
 });
-/* Last-resort stall watchdog: if time hasn't moved for 8 s while "playing", restart from the same spot. */
+/* Stall watchdog. Two different failures look the same ("playing" but time frozen):
+   - a download stall (little buffered ahead): restart the download from the same spot;
+   - the Chromecast's sound output freezing (plenty buffered, so nothing is waiting on the network):
+     no sound comes out at all, and only a full restart of the display app clears it. The page then asks
+     the PC watcher to restart the app and resume the same surah from the current ayah. */
 setInterval(() => {
   if (mode !== 'quran' || Q.audio.paused || Q.audio.ended || !Q.url) { Q.stuck = 0; Q.lastT = -1; return; }
   const t = Q.audio.currentTime;
-  Q.stuck = Math.abs(t - Q.lastT) < 0.05 ? Q.stuck + 2 : 0; Q.lastT = t;
-  if (Q.stuck >= 8) { Q.stuck = 0; Q.recoveries++; startQuranAudio(t + 0.01).then(() => Q.audio.play().catch(() => {})); }
-}, 2000);
+  Q.stuck = Math.abs(t - Q.lastT) < 0.05 ? Q.stuck + 1 : 0; Q.lastT = t;
+  if (Q.stuck < 4) return;
+  Q.stuck = 0; Q.recoveries++;
+  if (bufferedAhead(Q.audio) > 1.5 && requestAppRestart({ cmd: 'quran', s: Q.s, r: Q.r, a: Math.max(1, Q.cur + 1), repeat: S.repeat })) {
+    $('qvMsg').textContent = 'جارٍ إعادة تشغيل الصوت…'; return;
+  }
+  startQuranAudio(t + 0.01).then(() => Q.audio.play().catch(() => {}));
+}, 1000);
+function bufferedAhead(el) {
+  const b = el.buffered, t = el.currentTime;
+  for (let i = 0; i < b.length; i++) if (t >= b.start(i) - 0.2 && t <= b.end(i)) return b.end(i) - t;
+  return 0;
+}
+/* Ask the PC watcher (over MQTT) to close and reopen the display app, then run `then` on load.
+   At most once every 2 minutes, so a real fault can't cause a restart loop. */
+let lastRestartAsk = 0;
+function requestAppRestart(then) {
+  if (!Relay.client || !Relay.connected || Date.now() - lastRestartAsk < 120000) return false;
+  lastRestartAsk = Date.now();
+  Relay.client.publish(TOPIC.cmd, JSON.stringify({ t: 'cmd', to: 'pc', cmd: 'cast', id: 'tv-' + Relay.iid + '-' + Date.now(), ts: Date.now(), then, why: 'audio-output-stalled' }), { qos: 1 });
+  return true;
+}
 function ayahHTML(i) { return `${Q.verses[i] || ''} <span class="ayah-no">﴿${arDigits(i + 1)}﴾</span>`; }
 function showAyah(i, instant) {
   if (i === Q.cur && !instant) return;
