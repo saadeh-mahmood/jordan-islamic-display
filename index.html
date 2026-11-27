@@ -573,8 +573,8 @@ const Audio_ = (() => {
   setInterval(() => {
     if (!el || !playing || st !== 'playing' || el.paused || el.ended) { stuck = 0; lastT = -1; return; }
     const t = el.currentTime;
-    stuck = Math.abs(t - lastT) < 0.05 ? stuck + 2 : 0; lastT = t;
-    if (stuck < 6) return;
+    stuck = Math.abs(t - lastT) < 0.05 ? stuck + 1 : 0; lastT = t;
+    if (stuck < 3) return;
     stuck = 0; rescues++;
     if (Math.abs(t - rescueAt) < 1 && rescues % 3 === 0) { lastErr = `${srcIdx}:stall`; el.onerror(); return; }
     rescueAt = t;
@@ -582,7 +582,10 @@ const Audio_ = (() => {
     me.src = src; me.load();
     me.addEventListener('loadedmetadata', () => { try { me.currentTime = t + 0.01; } catch {} }, { once: true });
     me.play().catch(() => {});
-  }, 2000);
+  }, 1000);
+  /* Put the Adhan file in the browser's HTTP cache ahead of time (it is cacheable for a year), so at prayer
+     time the player reads it locally instead of streaming it over the network. */
+  function prewarm() { ADHAN_SOURCES.slice(0, 2).forEach(u => fetch(u, { mode: 'no-cors', cache: 'force-cache' }).catch(() => {})); }
   const diag = () => ({ st, i: srcIdx, t: el ? Math.round(el.currentTime) : 0, rs: el ? el.readyState : 0, v: el ? el.volume : 0, err: lastErr, rescues });
   function unlock() {
     ensureCtx();
@@ -592,7 +595,7 @@ const Audio_ = (() => {
     } catch {}
   }
   const autoplayAllowed = () => { const c = ensureCtx(); return !!c && c.state === 'running'; };
-  return { play, stop, chime, unlock, autoplayAllowed, diag, isPlaying: () => playing };
+  return { play, stop, chime, unlock, autoplayAllowed, diag, prewarm, isPlaying: () => playing };
 })();
 
 /* =====================================================================
@@ -676,6 +679,7 @@ function checkAdhan(secs) {
   const F = state.data.final;
   for (const k of PRAYERS) {
     const at = F[k] * 60, id = state.iso + ':' + k;
+    if (secs === at - 180) Audio_.prewarm();
     if (secs >= at && secs < at + 90 && !played[id]) {
       played = { [id]: 1 }; LS.set('jid.played', played);
       if (mode !== 'dashboard') setMode('dashboard');      // prayer time interrupts Qur'an / athkar
@@ -1189,6 +1193,7 @@ $('testBtn').onclick = () => { Audio_.unlock(); Audio_.play(); };
 
 loop();
 connectRelay();
+setTimeout(() => Audio_.prewarm(), 8000);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastVerse = -1; renderVerse(true); lastDhikr = -1; const a = amman(); renderDhikr(a.h * 3600 + a.mi * 60 + a.s, a); });
 
 if (TV || Audio_.autoplayAllowed()) start();
