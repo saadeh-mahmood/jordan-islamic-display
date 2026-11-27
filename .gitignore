@@ -2,4 +2,7 @@
 *
 !index.html
 !remote.html
+!manifest.webmanifest
+!icons/
+!icons/*.png
 !.gitignore

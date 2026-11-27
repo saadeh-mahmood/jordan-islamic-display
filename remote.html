@@ -7,6 +7,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="شاشة عمّان">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>التحكّم بالشاشة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +20,9 @@
   --ui:'Noto Kufi Arabic','Segoe UI',Tahoma,sans-serif;--ar:'Amiri','Noto Naskh Arabic',serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--em-950);color:var(--ink);font-family:var(--ui);font-size:15px}
-body{min-height:100vh;background:radial-gradient(ellipse at 50% -10%,rgba(212,175,55,.18),transparent 55%),linear-gradient(170deg,var(--em-800),var(--em-950) 70%);background-attachment:fixed;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% -10%,rgba(212,175,55,.18),transparent 55%),linear-gradient(170deg,var(--em-800),var(--em-950) 70%);background-attachment:fixed;padding-bottom:calc(24px + env(safe-area-inset-bottom));transition:padding .3s}
+body.np-full{padding-bottom:calc(175px + env(safe-area-inset-bottom))}
+body.np-mini{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 button{font-family:inherit;color:inherit}
 .wrap{max-width:640px;margin:0 auto;padding:0 14px}
 /* top bar */
@@ -45,6 +51,17 @@ select:focus,input:focus{border-color:var(--gold)}
 .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid rgba(212,175,55,.18);background:linear-gradient(180deg,rgba(10,77,57,.55),rgba(3,38,28,.6));cursor:pointer;text-align:right;width:100%}
 .item:active{transform:scale(.985);background:rgba(212,175,55,.18)}
 .item.playing{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.cat-head{position:sticky;top:calc(58px + env(safe-area-inset-top));z-index:5;display:flex;align-items:center;gap:12px;padding:10px 0;background:linear-gradient(180deg,var(--em-900) 70%,transparent)}
+.back{border:1px solid rgba(212,175,55,.45);background:rgba(0,0,0,.25);color:var(--gold-l);border-radius:12px;padding:7px 12px;font-size:14px;font-weight:700;cursor:pointer}
+.cat-t{font-family:var(--ar);font-size:26px;font-weight:700;color:var(--gold-l)}
+.dk{display:block;width:100%;text-align:right;cursor:pointer;padding:14px 14px 12px;border-radius:16px;border:1px solid rgba(212,175,55,.2);background:linear-gradient(180deg,rgba(10,77,57,.55),rgba(3,38,28,.65));position:relative}
+.dk:active{transform:scale(.99);background:rgba(212,175,55,.15)}
+.dk.playing{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset,0 0 18px rgba(212,175,55,.25)}
+.dk .num{float:left;min-width:30px;height:30px;font-size:12px;margin:0 8px 4px 0}
+.dk .tx{font-family:var(--ar);font-size:20px;line-height:1.95;color:var(--ink)}
+.dk .rp{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--em-950);background:var(--gold-l);border-radius:8px;padding:1px 9px}
+.dk .now{display:none;font-size:11px;font-weight:700;color:var(--gold);margin-inline-start:8px}
+.dk.playing .now{display:inline}
 .num{min-width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--gold-l);border:1.5px solid rgba(212,175,55,.5);
   background:rgba(0,0,0,.2)}
 .item .nm{font-family:var(--ar);font-size:22px;font-weight:700;color:var(--ink);line-height:1.3}
@@ -65,7 +82,15 @@ select:focus,input:focus{border-color:var(--gold)}
 .hint{font-size:12px;color:var(--muted);line-height:1.7;margin:6px 2px}
 code{background:rgba(0,0,0,.3);padding:2px 6px;border-radius:6px;direction:ltr;unicode-bidi:embed;font-size:12px;word-break:break-all}
 /* now playing */
-.np{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(3,38,28,.97);backdrop-filter:blur(12px);border-top:1px solid rgba(212,175,55,.4);padding:10px 0 calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.4)}
+.np{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(3,38,28,.97);backdrop-filter:blur(12px);border-top:1px solid rgba(212,175,55,.4);padding:10px 0 calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.4);transition:transform .3s ease}
+.np .wrap{position:relative}
+.np.hide{transform:translateY(115%)}
+.np-grip{width:38px;height:4px;border-radius:2px;background:rgba(212,175,55,.45);margin:0 auto 6px}
+.np.mini{cursor:pointer}
+.np.mini .np-s,.np.mini .np-bar,.np.mini .vol,.np.mini .cb:not(.main){display:none}
+.np.mini .ctrls{position:absolute;left:14px;top:50%;transform:translateY(-50%)}
+.np.mini .cb.main{width:42px;height:42px;font-size:18px}
+.np.mini .np-t{padding-left:56px;font-size:18px}
 .np-t{font-family:var(--ar);font-size:20px;font-weight:700;color:var(--gold-l);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .np-s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px}
 .np-bar{height:4px;border-radius:2px;background:rgba(212,175,55,.2);margin:7px 0;overflow:hidden}
@@ -124,12 +149,19 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
 
   <!-- ===== Athkar ===== -->
   <section class="panel" id="p-athkar">
-    <div class="grid" id="featured"></div>
-    <div class="switch"><span>تشغيل الصوت مع كل ذِكر</span><input type="checkbox" id="aAudio" checked></div>
-    <div class="switch"><span>الانتقال التلقائي إلى الذِّكر التالي</span><input type="checkbox" id="aAuto" checked></div>
-    <div class="section-t">حصن المسلم كاملاً</div>
-    <div class="field"><input type="search" id="aSearch" placeholder="ابحث في أبواب حصن المسلم"></div>
-    <div class="list" id="hisnList"><div class="hint">جارٍ تحميل الأبواب…</div></div>
+    <div id="aHome">
+      <div class="grid" id="featured"></div>
+      <div class="switch"><span>تشغيل صوت الذِّكر على التلفاز</span><input type="checkbox" id="aAudio" checked></div>
+      <div class="section-t">حصن المسلم كاملاً</div>
+      <div class="field"><input type="search" id="aSearch" placeholder="ابحث في أبواب حصن المسلم"></div>
+      <div class="list" id="hisnList"><div class="hint">جارٍ تحميل الأبواب…</div></div>
+    </div>
+    <div id="aCat" hidden>
+      <div class="cat-head"><button class="back" id="aBack">→ رجوع</button><div class="cat-t" id="aCatT"></div></div>
+      <p class="hint">اضغط على أي ذِكر ليظهر على التلفاز.</p>
+      <button class="btn" id="aAll">▶ عرض الكل على التلفاز بالتتابع</button>
+      <div class="list" id="aItems"></div>
+    </div>
   </section>
 
   <!-- ===== Screen ===== -->
@@ -152,7 +184,8 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
 </div>
 
 <!-- ===== now playing ===== -->
-<div class="np"><div class="wrap">
+<div class="np hide" id="np"><div class="wrap">
+  <div class="np-grip"></div>
   <div class="np-t" id="npT">—</div>
   <div class="np-s" id="npS"></div>
   <div class="np-bar"><div class="np-fill" id="npFill"></div></div>
@@ -178,13 +211,13 @@ const RECITERS = [[7,'مشاري راشد العفاسي','مرتّل'],[3,'عب
   [9,'محمد صديق المنشاوي','مرتّل'],[168,'محمد صديق المنشاوي','ترديد للأطفال'],[4,'أبو بكر الشاطري','مرتّل'],[5,'هاني الرفاعي','مرتّل'],
   [161,'خليفة الطنيجي','مرتّل'],[173,'مشاري راشد العفاسي','مرتّل (تسجيل ثانٍ)']];
 const FEATURED = [
-  { c: 27, title: 'أذكار الصباح', local: 'morning', ic: '🌅' },
-  { c: 27, title: 'أذكار المساء', local: 'evening', ic: '🌇' },
-  { c: 28, title: 'أذكار النوم', local: 'night', ic: '🌙' },
-  { c: 1, title: 'أذكار الاستيقاظ', local: 'general', ic: '☀️' },
-  { c: 25, title: 'الأذكار بعد الصلاة', local: 'general', ic: '🕌' },
-  { c: 0, title: 'أذكار وتذكير متنوّعة', local: 'general', ic: '📿' }
+  { c: 27, title: 'أذكار الصباح', ic: '🌅' }, { c: 27, title: 'أذكار المساء', ic: '🌇' },
+  { c: 28, title: 'أذكار النوم', ic: '🌙' }, { c: 1, title: 'أذكار الاستيقاظ', ic: '☀️' },
+  { c: 25, title: 'الأذكار بعد الصلاة', ic: '🕌' }, { c: 34, title: 'دعاء الهمّ والحزن', ic: '🤲' },
+  { c: 10, title: 'الخروج من المنزل', ic: '🚪' }, { c: 96, title: 'دعاء السفر', ic: '🧳' }
 ];
+const LOCAL_OF = { 27: 'morning', 28: 'night' };   // TV fallback lists if Hisn al-Muslim is unreachable
+const REP_AR = { 2: 'مرّتين', 3: 'ثلاثَ مرّات', 4: 'أربعَ مرّات', 7: 'سبعَ مرّات', 10: 'عشرَ مرّات', 100: 'مئةَ مرّة' };
 const AR = '٠١٢٣٤٥٦٧٨٩', ar = s => String(s).replace(/\d/g, d => AR[d]);
 const $ = id => document.getElementById(id);
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -196,9 +229,11 @@ let ROOM = '';
 (function initRoom() {
   const h = new URLSearchParams(location.hash.slice(1));
   const fromHash = (h.get('room') || '').replace(/[^A-Za-z0-9_-]/g, '');
-  if (fromHash) { LS.set('jidr.room', fromHash); history.replaceState(null, '', location.pathname); }
+  if (fromHash) LS.set('jidr.room', fromHash);
   ROOM = fromHash || LS.get('jidr.room', '');
   document.body.classList.toggle('unpaired', !ROOM);
+  // the home-screen shortcut opens the address it was added from, so keep the code in it
+  if (ROOM && !fromHash) history.replaceState(null, '', location.pathname + location.search + '#room=' + ROOM);
 })();
 $('pairBtn').onclick = () => {
   const v = $('pairIn').value.trim().replace(/^.*room=/, '').replace(/[^A-Za-z0-9_-]/g, '');
@@ -282,8 +317,12 @@ document.addEventListener('visibilitychange', () => {
 /* ---------------- now playing ---------------- */
 function fmt(s) { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
+let npWasActive = false;
 function renderNP() {
   const s = last; if (!s) return;
+  const active = s.mode === 'quran' || s.mode === 'athkar';
+  setBar(active ? (npWasActive ? null : 'full') : 'hide'); npWasActive = active;
+  markCat();
   if (s.mode === 'offline') {
     $('npT').textContent = 'الشاشة غير مفتوحة على التلفاز'; $('npS').textContent = 'اختر سورة أو أذكاراً وستُفتح الشاشة تلقائياً';
     $('npFill').style.width = '0'; $('ppIc').innerHTML = '<path d="M8 5v14l11-7z"/>'; return;
@@ -310,6 +349,20 @@ function renderNP() {
   document.querySelectorAll('[data-dg]').forEach(b => b.classList.toggle('on', b.dataset.dg === (s.digits || 'en')));
   document.querySelectorAll('#surahList .item').forEach(it => it.classList.toggle('playing', s.mode === 'quran' && +it.dataset.s === s.s));
 }
+/* Player bar: hidden when nothing plays; a tap on any empty spot collapses it to one line; tap it to expand. */
+function setBar(state) {
+  const np = $('np');
+  if (state === 'hide') { np.classList.add('hide'); np.classList.remove('mini'); }
+  else if (state === 'full') { np.classList.remove('hide', 'mini'); }
+  else if (state === 'mini') { if (!np.classList.contains('hide')) np.classList.add('mini'); }
+  document.body.classList.toggle('np-full', !np.classList.contains('hide') && !np.classList.contains('mini'));
+  document.body.classList.toggle('np-mini', !np.classList.contains('hide') && np.classList.contains('mini'));
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#np, button, a, input, select, label, .item, .big, .dk, .tab, .switch, .seg, .card')) return;
+  setBar('mini');
+});
+$('np').addEventListener('click', e => { if ($('np').classList.contains('mini') && !e.target.closest('.cb')) setBar('full'); });
 setInterval(renderNP, 1000);
 
 /* ---------------- tabs ---------------- */
@@ -344,23 +397,58 @@ $('surahList').onclick = e => {
 };
 
 /* ---------------- Athkar tab ---------------- */
-$('aAudio').checked = LS.get('jidr.aAudio', true); $('aAuto').checked = LS.get('jidr.aAuto', true);
+$('aAudio').checked = LS.get('jidr.aAudio', true);
 $('aAudio').onchange = e => LS.set('jidr.aAudio', e.target.checked);
-$('aAuto').onchange = e => LS.set('jidr.aAuto', e.target.checked);
 $('featured').innerHTML = FEATURED.map((f, i) => `<div class="big" data-f="${i}"><div class="ic">${f.ic}</div><div class="nm">${f.title}</div></div>`).join('');
-const playAthkar = (c, title, local) => { send('athkar', { c, title, local, audio: $('aAudio').checked, auto: $('aAuto').checked }, { ensure: true }); toast(title); };
-$('featured').onclick = e => { const b = e.target.closest('.big'); if (!b) return; const f = FEATURED[+b.dataset.f]; playAthkar(f.c, f.title, f.local); };
+$('featured').onclick = e => { const b = e.target.closest('.big'); if (!b) return; const f = FEATURED[+b.dataset.f]; openCat(f.c, f.title); };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let HISN = [];
 fetch('https://www.hisnmuslim.com/api/ar/husn_ar.json').then(r => r.json()).then(j => { HISN = Object.values(j)[0].map(x => ({ id: x.ID, t: x.TITLE })); renderHisn(); })
-  .catch(() => { $('hisnList').innerHTML = '<div class="hint">تعذّر تحميل أبواب حصن المسلم. الأذكار الرئيسية في الأعلى تعمل دائماً.</div>'; });
+  .catch(() => { $('hisnList').innerHTML = '<div class="hint">تعذّر تحميل أبواب حصن المسلم. الأبواب الرئيسية في الأعلى تعمل دائماً.</div>'; });
 function renderHisn() {
   const q = normalize($('aSearch').value.trim());
   $('hisnList').innerHTML = HISN.filter(x => !q || normalize(x.t).includes(q)).map(x =>
-    `<button class="item" data-h="${x.id}"><span class="num">${ar(x.id)}</span><span><div class="nm" style="font-size:19px">${x.t}</div></span><span class="go">▶</span></button>`).join('')
+    `<button class="item" data-h="${x.id}"><span class="num">${ar(x.id)}</span><span><div class="nm" style="font-size:19px">${esc(x.t)}</div></span><span class="go">‹</span></button>`).join('')
     || '<div class="hint">لا توجد نتائج</div>';
 }
 $('aSearch').oninput = renderHisn;
-$('hisnList').onclick = e => { const it = e.target.closest('.item'); if (!it) return; const h = HISN.find(x => x.id === +it.dataset.h); playAthkar(h.id, h.t, 'general'); };
+$('hisnList').onclick = e => { const it = e.target.closest('.item'); if (!it) return; const h = HISN.find(x => x.id === +it.dataset.h); openCat(h.id, h.t); };
+
+/* A category opens on the phone: every dhikr is listed here to read; tapping one shows it on the TV. */
+const repText = n => n > 1 ? (REP_AR[n] || `${ar(n)} مرّة`) : '';
+const cleanHisn = t => String(t).replace(/\(\(|\)\)/g, '').replace(/\s+/g, ' ').trim();
+const catCache = new Map();
+let CAT = null;
+async function openCat(c, title) {
+  CAT = { c, title, items: [] };
+  $('aHome').hidden = true; $('aCat').hidden = false; $('aCatT').textContent = title;
+  $('aItems').innerHTML = '<div class="hint">جارٍ التحميل…</div>'; window.scrollTo(0, 0);
+  try {
+    if (!catCache.has(c)) {
+      const j = await (await fetch(`https://www.hisnmuslim.com/api/ar/${c}.json`)).json();
+      catCache.set(c, Object.values(j)[0].map(x => ({ text: cleanHisn(x.ARABIC_TEXT), rep: +x.REPEAT || 1 })));
+    }
+    if (!CAT || CAT.c !== c || CAT.title !== title) return;
+    CAT.items = catCache.get(c);
+    $('aItems').innerHTML = CAT.items.map((it, i) =>
+      `<button class="dk" data-i="${i}"><span class="num">${ar(i + 1)}</span><div class="tx">${esc(it.text)}</div>` +
+      `${it.rep > 1 ? `<span class="rp">${repText(it.rep)}</span>` : ''}<span class="now">● على التلفاز الآن</span></button>`).join('');
+    markCat();
+  } catch { $('aItems').innerHTML = '<div class="hint">تعذّر تحميل الأذكار، تحقّق من الاتصال بالإنترنت.</div>'; }
+}
+function closeCat() { CAT = null; $('aCat').hidden = true; $('aHome').hidden = false; }
+$('aBack').onclick = closeCat;
+function markCat(forceI) {
+  if (!CAT) return;
+  const s = last, on = s && s.mode === 'athkar' && s.c === CAT.c && s.title === CAT.title;
+  document.querySelectorAll('#aItems .dk').forEach(d => d.classList.toggle('playing', forceI != null ? +d.dataset.i === forceI : !!on && +d.dataset.i === s.item - 1));
+}
+const showOnTv = (i, auto) => {
+  send('athkar', { c: CAT.c, title: CAT.title, local: LOCAL_OF[CAT.c] || 'general', i, auto, audio: $('aAudio').checked }, { ensure: true });
+  markCat(i);   // instant feedback; the TV's reply confirms it
+};
+$('aItems').onclick = e => { const d = e.target.closest('.dk'); if (d && CAT) showOnTv(+d.dataset.i, false); };
+$('aAll').onclick = () => { if (CAT) { showOnTv(0, true); toast('يُعرض على التلفاز بالتتابع'); } };
 
 /* ---------------- Screen tab ---------------- */
 $('openTv').onclick = () => { publish({ t: 'cmd', to: 'pc', id: uid(), cmd: 'cast' }); toast('طُلب من الكمبيوتر فتح الشاشة على التلفاز…', 5000);

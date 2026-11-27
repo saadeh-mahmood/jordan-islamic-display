@@ -39,6 +39,7 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24
 .clock-wrap{text-align:center;direction:ltr}
 #clock{font-family:var(--num);font-weight:800;font-size:112px;line-height:1;letter-spacing:2px;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 30px rgba(212,175,55,.25)}
 #clock .sec{color:var(--gold);font-size:70px}
+#clock .ap{font-family:var(--ar);font-size:62px;color:var(--gold-l);margin-left:14px}
 .place{font-family:var(--ar);font-size:32px;color:var(--gold-l);margin-top:6px}
 
 /* ---------- views ---------- */
@@ -59,21 +60,18 @@ main{display:grid;grid-template-columns:720px 1fr;gap:28px;min-height:0;directio
 .card::before{left:20px}.card::after{right:20px}
 .card-title{text-align:center;font-family:var(--ar);font-size:36px;color:var(--gold);line-height:1.2}
 
-#nextCard{height:300px;flex:none;text-align:center;display:flex;flex-direction:column;justify-content:center}
-#nextName{font-family:var(--ar);font-size:84px;font-weight:700;color:var(--gold-l);line-height:1.15}
-#countdown{font-family:var(--num);font-weight:800;font-size:128px;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:3px;color:var(--ink);direction:ltr}
+#nextCard{flex:1;gap:10px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+#nextName{font-family:var(--ar);font-size:120px;font-weight:700;color:var(--gold-l);line-height:1.15}
+#countdown{font-family:var(--num);font-weight:800;font-size:142px;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:2px;color:var(--ink);direction:ltr}
+#nextAt{font-family:var(--ar);font-size:46px;color:var(--muted)}
+#nextAt b{font-family:var(--num);color:var(--gold-l);font-weight:700;direction:ltr;unicode-bidi:isolate}
+#nextCard .card-title{font-size:46px}
 #nextCard.soon #countdown{color:var(--gold-l);animation:pulse 2s ease-in-out infinite}
 #nowBanner{display:none;font-family:var(--ar);font-size:42px;color:var(--em-950);background:linear-gradient(90deg,var(--gold-d),var(--gold-l),var(--gold-d));border-radius:14px;padding:0 22px;margin:0 auto 4px}
 #nextCard.now #nowBanner{display:inline-block;animation:pulse 2.4s ease-in-out infinite}
 #nextCard.now .card-title{display:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.72}}
 
-#dhikrCard{flex:1;display:flex;flex-direction:column}
-#dhikrBox{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity .9s}
-#dhikrInner{text-align:center;width:100%;direction:rtl}
-#dhikrAr{font-family:var(--ar);color:var(--ink);line-height:1.75;font-size:44px}
-#dhikrNote{font-family:var(--ar);color:var(--muted);font-size:30px;margin-top:8px;line-height:1.4}
-#dhikrNote .rep{color:var(--gold);font-weight:700}
 
 #verseCard{display:flex;flex-direction:column}
 #verseBox{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity 1s}
@@ -88,8 +86,8 @@ footer{display:grid;grid-template-columns:repeat(6,1fr);gap:20px;position:relati
 .tile{position:relative;border-radius:24px;border:1.5px solid rgba(212,175,55,.38);background:linear-gradient(180deg,rgba(10,77,57,.72),rgba(3,38,28,.85));
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:all .8s}
 .tile .ar{font-size:58px;font-weight:700;color:var(--gold-l);line-height:1.2}
-.tile .t{font-family:var(--num);font-weight:800;font-size:84px;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--ink);direction:ltr}
-.tile .t small{font-family:var(--ar);font-size:34px;font-weight:700;color:var(--muted);margin-left:8px}
+.tile .t{font-family:var(--num);font-weight:800;font-size:78px;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--ink);direction:ltr}
+.tile .t small{font-family:var(--ar);font-size:36px;font-weight:700;color:var(--muted);margin-left:8px}
 .tile.past{opacity:.55}
 .tile.sunrise .ar{color:#e8c98a}
 .tile.current{border-color:var(--gold);box-shadow:0 0 0 2px rgba(212,175,55,.35)}
@@ -179,10 +177,7 @@ footer{display:grid;grid-template-columns:repeat(6,1fr);gap:20px;position:relati
               <div class="card-title">الصلاة القادمة</div>
               <div id="nextName">—</div>
               <div id="countdown">--:--:--</div>
-            </div>
-            <div class="card" id="dhikrCard">
-              <div class="card-title" id="dhikrTitle">ذِكر</div>
-              <div id="dhikrBox"><div id="dhikrInner"><div id="dhikrAr"></div><div id="dhikrNote"></div></div></div>
+              <div id="nextAt"></div>
             </div>
           </div>
           <div class="card" id="verseCard">
@@ -349,9 +344,10 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 const DEFAULTS = { offsets: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
-                   source: 'engine', hijriAdj: 0, adhan: true, volume: 1, qvol: 1, h12: false, digits: 'en', reciter: 7, repeat: 'stop' };
+                   source: 'engine', hijriAdj: 0, adhan: true, volume: 1, qvol: 1, h12: true, digits: 'en', reciter: 7, repeat: 'stop' };
 let S = Object.assign({}, DEFAULTS, LS.get('jid.settings', {}));
 S.offsets = Object.assign({}, DEFAULTS.offsets, S.offsets || {});
+if ((S.v || 1) < 2) { S.h12 = true; S.v = 2; LS.set('jid.settings', S); }   // v2: 12-hour clock by default
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const params = new URLSearchParams(location.search);
 let changed = false;
@@ -640,7 +636,7 @@ function renderDates(a) {
 function newDay(a) {
   state.iso = a.iso; state.friday = a.wd === 5; state.a = a;
   state.data = dayData(a); state.tomorrow = dayData(addDays(a, 1));
-  renderDates(a); buildTiles(); lastDhikr = -1; lastNextKey = null;
+  renderDates(a); buildTiles(); lastNextKey = null;
 }
 
 function nextPrayer(secs) {
@@ -655,6 +651,9 @@ function renderPrayer(secs) {
   const nx = nextPrayer(secs), left = nx.at - secs;
   $('countdown').textContent = countdownText(left);
   if (lastNextKey !== nx.k + nx.tomorrow) { $('nextName').textContent = nameOf(nx.k, nx.tomorrow ? false : state.friday); lastNextKey = nx.k + nx.tomorrow; }
+  { const mm = nx.tomorrow ? state.tomorrow.final.fajr : state.data.final[nx.k], [h24, m60] = fmtMin(mm);
+    const hm = S.h12 ? `${h24 % 12 || 12}:${pad(m60)}` : `${pad(h24)}:${pad(m60)}`;
+    $('nextAt').innerHTML = `الأذان الساعة <b>${N(hm)}</b>${S.h12 ? (h24 < 12 ? ' صباحاً' : h24 < 15 ? ' ظهراً' : ' مساءً') : ''}`; }
   $('nextCard').classList.toggle('soon', left <= 600);
   const F = state.data.final; let recent = null;
   for (const k of PRAYERS) if (secs >= F[k] * 60 && secs < F[k] * 60 + 900) recent = k;
@@ -704,39 +703,6 @@ function renderVerse(force) {
   if (first) swap(); else { box.classList.add('fade'); setTimeout(swap, 1000); }
 }
 
-let lastDhikr = -1, lastPool = '';
-function dhikrPool(secs, a) {
-  const F = state.data.final, min = secs / 60;
-  let key, title;
-  if (min >= F.fajr && min < F.dhuhr) { key = 'morning'; title = 'أذكار الصباح'; }
-  else if (min >= F.asr && min < F.maghrib) { key = 'evening'; title = 'أذكار المساء'; }
-  else if (min >= F.isha + 60 || min < F.fajr) { key = 'night'; title = 'أذكار النوم'; }
-  else { key = 'general'; title = 'ذِكر وتذكير'; }
-  let pool = ADHKAR[key];
-  const fridayVibe = a.wd === 5 || (a.wd === 4 && min >= F.maghrib);
-  if (fridayVibe) {
-    const mixed = [], fr = ADHKAR.friday;
-    for (let i = 0; i < Math.max(pool.length, fr.length); i++) { mixed.push(fr[i % fr.length]); if (pool[i]) mixed.push(pool[i]); }
-    pool = mixed; if (key === 'general') title = 'تذكير يوم الجمعة';
-  }
-  return { key: key + fridayVibe, pool, title };
-}
-function renderDhikr(secs, a) {
-  const P = dhikrPool(secs, a);
-  const idx = Math.floor(Date.now() / 30000) % P.pool.length;
-  if (idx === lastDhikr && P.key === lastPool) return;
-  const first = lastDhikr === -1; lastDhikr = idx; lastPool = P.key;
-  const box = $('dhikrBox');
-  const swap = () => {
-    const [ar, note, rep] = P.pool[idx];
-    $('dhikrTitle').textContent = P.title;
-    $('dhikrAr').textContent = ar;
-    $('dhikrNote').innerHTML = note + (rep > 1 ? ` · <span class="rep">${repText(rep)}</span>` : '');
-    fit(box, $('dhikrInner'), [$('dhikrAr'), $('dhikrNote')], [44, 30], 0.5);
-    box.classList.remove('fade');
-  };
-  if (first) swap(); else { box.classList.add('fade'); setTimeout(swap, 900); }
-}
 function renderStatus() { $('status').textContent = `${state.data.source} · ${apiStatus}${ROOM ? (Relay.connected ? ' · الجهاز متصل' : ' · بانتظار الجهاز') : ''}`; }
 
 /* =====================================================================
@@ -750,7 +716,7 @@ function setMode(m) {
   if (m !== 'athkar') { A.token++; A.itemTok++; clearTimeout(A.timer); A.audio.pause(); }
   mode = m; stage.dataset.mode = m;
   stage.classList.remove('paused');
-  if (m === 'dashboard') { lastVerse = -1; renderVerse(true); lastDhikr = -1; }
+  if (m === 'dashboard') { lastVerse = -1; renderVerse(true); }
   sendStatus();
 }
 
@@ -931,14 +897,20 @@ function quranSeekAyah(d) {
 }
 
 /* ---------------- Athkar player (Hisn al-Muslim, with local fallback) ---------------- */
-const A = { audio: new Audio(), items: [], i: 0, title: '', timer: null, paused: false, auto: true, withAudio: true, token: 0, itemTok: 0 };
+const A = { audio: new Audio(), c: null, local: false, items: [], i: 0, title: '', timer: null, paused: false, auto: true, withAudio: true, token: 0, itemTok: 0 };
 const cleanHisn = s => String(s).replace(/\(\(|\)\)/g, '').replace(/\s+/g, ' ').trim();
 async function playAthkar(c, title, local, opts = {}) {
   Audio_.stop();
+  const start = Math.max(0, parseInt(opts.i, 10) || 0);
+  if (mode === 'athkar' && c && A.c === c && A.items.length && !A.local) {
+    A.title = title || A.title; A.auto = opts.auto === true; A.withAudio = opts.audio !== false; A.paused = false;
+    stage.classList.remove('paused'); $('avTitle').textContent = A.title;
+    showItem(Math.min(start, A.items.length - 1)); return;
+  }
   const token = ++A.token;
   clearBlobs();
   A.title = title || 'الأذكار'; A.items = []; A.i = 0; A.paused = false;
-  A.auto = opts.auto !== false; A.withAudio = opts.audio !== false;
+  A.auto = opts.auto === true; A.withAudio = opts.audio !== false; A.c = c || null;
   $('avTitle').textContent = A.title; $('avMeta').textContent = ''; $('avRepeat').style.display = 'none';
   $('avText').innerHTML = '<span class="pv-msg">جارٍ التحميل…</span>'; $('avFill').style.width = '0';
   setMode('athkar');
@@ -949,13 +921,13 @@ async function playAthkar(c, title, local, opts = {}) {
     if (token !== A.token) return;
     A.items = Object.values(j)[0].map(x => ({ text: cleanHisn(x.ARABIC_TEXT), rep: +x.REPEAT || 1,
       audio: (x.AUDIO || '').replace(/^http:/, 'https:') }));
-    $('avSource').textContent = 'من حصن المسلم';
+    $('avSource').textContent = 'من حصن المسلم'; A.local = false;
   } catch {
     if (token !== A.token) return;
     A.items = (ADHKAR[local] || ADHKAR.general).map(([text, note, rep]) => ({ text, note, rep: rep || 1, audio: '' }));
-    $('avSource').textContent = note0(local);
+    $('avSource').textContent = note0(local); A.local = true;
   }
-  showItem(0);
+  showItem(Math.min(start, A.items.length - 1));
   sendStatus();
 }
 const note0 = k => ({ morning: 'أذكار الصباح', evening: 'أذكار المساء', night: 'أذكار النوم' }[k] || 'أذكار');
@@ -1042,7 +1014,7 @@ function snapshot() {
     pos: Math.round(Q.audio.currentTime || 0), dur: Math.round(Q.audio.duration || 0),
     diag: { how: Q.how, rs: Q.audio.readyState, ns: Q.audio.networkState, err: Q.audio.error ? Q.audio.error.code : 0, ev: Q.lastEv, rec: Q.recoveries,
             buf: Q.audio.buffered.length ? Math.round(Q.audio.buffered.end(Q.audio.buffered.length - 1)) : 0, muted: Q.audio.muted, v: Q.audio.volume } });
-  if (mode === 'athkar') Object.assign(o, { title: A.title, item: A.i + 1, items: A.items.length, playing: !A.paused });
+  if (mode === 'athkar') Object.assign(o, { c: A.c, title: A.title, item: A.i + 1, items: A.items.length, playing: !A.paused, auto: A.auto });
   if (mode === 'dashboard') { const a = amman(); const nx = nextPrayer(a.h * 3600 + a.mi * 60 + a.s); o.next = nameOf(nx.k, !nx.tomorrow && state.friday); o.left = nx.at - (a.h * 3600 + a.mi * 60 + a.s); }
   return o;
 }
@@ -1128,11 +1100,11 @@ function tick() {
   }
   const secs = a.h * 3600 + a.mi * 60 + a.s;
   let hh = a.h, suffix = '';
-  if (S.h12) { suffix = a.h < 12 ? ' ص' : ' م'; hh = a.h % 12 || 12; }
-  $('clock').innerHTML = `${N(pad(hh) + ':' + pad(a.mi))}<span class="sec">${N(':' + pad(a.s))}${suffix}</span>`;
+  if (S.h12) { suffix = `<span class="ap">${a.h < 12 ? 'ص' : 'م'}</span>`; hh = a.h % 12 || 12; }
+  $('clock').innerHTML = `${N((S.h12 ? hh : pad(hh)) + ':' + pad(a.mi))}<span class="sec">${N(':' + pad(a.s))}</span>${suffix}`;
   renderPrayer(secs);
   checkAdhan(secs);
-  if (mode === 'dashboard') { renderVerse(); renderDhikr(secs, a); }
+  if (mode === 'dashboard') renderVerse();
   if (a.s === 0 && a.mi % 30 === 0 && !LS.get(apiKey(a.iso))) syncApi(a).then(ok => { if (ok) { state.data = dayData(a); buildTiles(); } renderStatus(); });
   // TV mode: refresh daily at 02:30 to keep a long-running receiver healthy (never mid-recitation)
   if (TV && a.h === 2 && a.mi === 30 && a.s === 0 && navigator.onLine && mode === 'dashboard') setTimeout(() => location.reload(), 1500);
@@ -1207,7 +1179,7 @@ $('testBtn').onclick = () => { Audio_.unlock(); Audio_.play(); };
 loop();
 connectRelay();
 setTimeout(() => Audio_.prewarm(), 8000);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastVerse = -1; renderVerse(true); lastDhikr = -1; const a = amman(); renderDhikr(a.h * 3600 + a.mi * 60 + a.s, a); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastVerse = -1; renderVerse(true); });
 
 if (TV || Audio_.autoplayAllowed()) start();
 else {
