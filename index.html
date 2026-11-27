@@ -255,10 +255,11 @@ const CFG = {
 };
 const API_URL = (dd, mm, yyyy) =>
   `https://api.aladhan.com/v1/timingsByCity/${dd}-${mm}-${yyyy}?city=Amman&country=Jordan&method=23`;
+// Small files first: the Chromecast's own media loader stalls on bigger files, small ones load in one go
 const ADHAN_SOURCES = [
-  'https://cdn.aladhan.com/audio/adhans/a1.mp3',
-  'https://www.islamcan.com/audio/adhan/azan1.mp3',
-  'https://www.islamcan.com/audio/adhan/azan2.mp3'
+  'https://www.islamcan.com/audio/adhan/azan1.mp3',   // 0.67 MB, ~2:13
+  'https://www.islamcan.com/audio/adhan/azan3.mp3',   // 0.98 MB, ~3:16
+  'https://cdn.aladhan.com/audio/adhans/a1.mp3'       // 3.4 MB,  ~3:34
 ];
 const RELAY = 'https://ntfy.sh/';  // pub/sub relay used by the phone remote (room id = secret topic)
 const KEYS = ['fajr','sunrise','dhuhr','asr','maghrib','isha'];
@@ -543,10 +544,10 @@ const Audio_ = (() => {
     }
   }
   let st = 'idle', srcIdx = -1, lastErr = '', startTimer = null;
-  function play() {
+  function play(first = 0) {
     stop();
     if (!navigator.onLine) { st = 'chime-offline'; chime(); return; }
-    let i = 0; playing = true;
+    let i = clamp(first | 0, 0, ADHAN_SOURCES.length - 1); playing = true; rescues = 0;
     const tryNext = why => {
       clearTimeout(startTimer);
       if (why) lastErr = `${srcIdx}:${why}`;
@@ -554,7 +555,7 @@ const Audio_ = (() => {
       if (i >= ADHAN_SOURCES.length) { playing = false; st = 'chime'; chime(); return; }
       if (el) { el.onerror = null; el.onended = null; try { el.pause(); } catch {} }
       srcIdx = i; st = 'loading';
-      el = new Audio(); el.preload = 'metadata'; el.volume = Math.max(0.05, S.volume); el.src = ADHAN_SOURCES[i++];
+      el = new Audio(); el.preload = 'auto'; el.volume = Math.max(0.05, S.volume); el.src = ADHAN_SOURCES[i++];
       const me = el;
       el.onerror = () => { if (me === el) tryNext('err' + (me.error ? me.error.code : '')); };
       el.onplaying = () => { if (me === el) { st = 'playing'; clearTimeout(startTimer); } };
@@ -742,34 +743,108 @@ let mode = 'dashboard';
 function setMode(m) {
   if (m === mode) return;
   // leaving a player also cancels anything it is still loading (token bump), so audio can't start late
-  if (m !== 'quran') { Q.token++; Q.audio.pause(); Q.pendingSeek = 0; }
-  if (m !== 'athkar') { A.token++; clearTimeout(A.timer); A.audio.pause(); }
+  if (m !== 'quran') { Q.token++; Q.audio.pause(); Q.pendingSeek = 0; Stream.stop(); Q.url = ''; }
+  if (m !== 'athkar') { A.token++; A.itemTok++; clearTimeout(A.timer); A.audio.pause(); }
   mode = m; stage.dataset.mode = m;
   stage.classList.remove('paused');
   if (m === 'dashboard') { lastVerse = -1; renderVerse(true); lastDhikr = -1; }
   sendStatus();
 }
 
+/* ---------------- In-page MP3 streaming ----------------
+   The Chromecast's own media loader stops fetching after ~7 s of a long file (it keeps reporting "playing").
+   So for the Qur'an we download the file ourselves in 512 KB pieces (HTTP Range; the Quran CDN allows it)
+   and feed the audio element through Media Source Extensions, keeping ~90 s ahead and ~45 s behind. */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const Stream = (() => {
+  const CHUNK = 512 * 1024, AHEAD = 90, BEHIND = 45;
+  let gen = 0, info = null, objUrl = null, audioEl = null;
+  const ok = () => !!(window.MediaSource && MediaSource.isTypeSupported('audio/mpeg'));
+  async function probe(url, dur) {
+    const h = await fetch(url, { method: 'HEAD' });
+    const total = +h.headers.get('Content-Length');
+    if (!h.ok || !total) throw new Error('no length');
+    let id3 = 0;
+    try {   // skip a leading ID3 tag (cover art etc.) so seeking maps time → byte correctly
+      const r = await fetch(url, { headers: { Range: 'bytes=0-9' } });
+      const b = new Uint8Array(await r.arrayBuffer());
+      if (r.status === 206 && b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) id3 = 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]);
+    } catch {}
+    return { url, total, id3, dur, bps: (total - id3) / dur };
+  }
+  async function open(audio, url, dur, startAt = 0) {
+    const my = ++gen; audioEl = audio;
+    if (!info || info.url !== url) info = await probe(url, dur);
+    if (my !== gen) return;
+    const ms = new MediaSource();
+    if (objUrl) URL.revokeObjectURL(objUrl);
+    objUrl = URL.createObjectURL(ms);
+    audio.src = objUrl;
+    await new Promise(r => ms.addEventListener('sourceopen', r, { once: true }));
+    if (my !== gen) return;
+    ms.duration = dur;
+    const sb = ms.addSourceBuffer('audio/mpeg');
+    try { sb.mode = 'sequence'; } catch {}
+    sb.timestampOffset = startAt;
+    let pos = startAt > 0 ? Math.floor(info.id3 + startAt * info.bps) : 0, first = true;
+    const idle = () => sb.updating ? new Promise(r => sb.addEventListener('updateend', r, { once: true })) : Promise.resolve();
+    (async () => {
+      while (my === gen) {
+        if (pos >= info.total) { await idle(); if (my === gen && ms.readyState === 'open') ms.endOfStream(); return; }
+        const b = audio.buffered, end = b.length ? b.end(b.length - 1) : startAt;
+        if (!first && end - audio.currentTime > AHEAD) { await sleep(1000); continue; }
+        let buf;
+        try {
+          const r = await fetch(url, { headers: { Range: `bytes=${pos}-${Math.min(info.total, pos + CHUNK) - 1}` } });
+          if (r.status !== 206 && !(r.status === 200 && pos === 0)) throw new Error('HTTP ' + r.status);
+          buf = await r.arrayBuffer();
+        } catch { await sleep(2000); continue; }          // network blip: retry the same piece
+        if (my !== gen) return;
+        await idle();
+        if (b.length && audio.currentTime - b.start(0) > BEHIND + 15) { sb.remove(b.start(0), audio.currentTime - BEHIND); await idle(); }
+        try { sb.appendBuffer(buf); }
+        catch (e) { if (e.name === 'QuotaExceededError') { await sleep(1500); continue; } return; }
+        await idle();
+        pos += buf.byteLength;
+        if (first) { first = false; if (startAt) { try { audio.currentTime = startAt; } catch {} } }
+      }
+    })().catch(() => {});
+  }
+  const inBuffer = t => { const b = audioEl ? audioEl.buffered : null; if (!b) return false;
+    for (let i = 0; i < b.length; i++) if (t >= b.start(i) - 0.2 && t < b.end(i) - 0.5) return true; return false; };
+  return { ok, open, inBuffer, stop: () => { gen++; }, active: a => !!objUrl && a.src === objUrl };
+})();
+
 /* ---------------- Qur'an player ---------------- */
 const Q = { audio: new Audio(), s: 0, r: 7, verses: [], times: [], cur: -1, token: 0, pendingSeek: 0,
-            lastT: -1, stuck: 0, recoveries: 0, lastEv: '' };
-Q.audio.preload = 'metadata';
-['waiting','stalled','suspend','playing','canplay','emptied','abort','error','seeking','seeked'].forEach(ev =>
+            url: '', dur: 0, how: '', lastT: -1, stuck: 0, recoveries: 0, lastEv: '', reopening: false };
+Q.audio.preload = 'auto';
+['waiting','stalled','playing','canplay','emptied','error'].forEach(ev =>
   Q.audio.addEventListener(ev, () => { Q.lastEv = ev + '@' + Math.round(Q.audio.currentTime || 0); }));
-/* Stall watchdog: the Chromecast's media pipeline sometimes freezes on long files while still reporting
-   "playing". If time hasn't moved for 8 s, reload the stream and continue from the same spot. */
-setInterval(() => {
-  if (mode !== 'quran' || Q.audio.paused || Q.audio.ended || !Q.audio.src) { Q.stuck = 0; Q.lastT = -1; return; }
+async function startQuranAudio(t) {
+  Q.audio.volume = S.qvol;
+  try {
+    if (!Stream.ok() || !Q.dur) throw new Error('no MSE');
+    Q.reopening = true;
+    await Stream.open(Q.audio, Q.url, Q.dur, t);
+    Q.how = 'stream';
+  } catch {
+    Stream.stop(); Q.how = 'direct';
+    Q.audio.src = Q.url; Q.pendingSeek = t;
+  } finally { Q.reopening = false; }
+}
+// jumping outside what's been downloaded (ayah skip, repeat) restarts the download at the new spot
+Q.audio.addEventListener('seeking', () => {
+  if (mode !== 'quran' || Q.how !== 'stream' || Q.reopening || !Stream.active(Q.audio)) return;
   const t = Q.audio.currentTime;
-  if (Math.abs(t - Q.lastT) < 0.05) Q.stuck += 2; else Q.stuck = 0;
-  Q.lastT = t;
-  if (Q.stuck >= 8) {
-    Q.stuck = 0; Q.recoveries++;
-    const src = Q.audio.src;
-    Q.pendingSeek = t + 0.01;
-    Q.audio.src = src; Q.audio.load();   // same URL + load() = fresh connection, keeps the error handler quiet
-    Q.audio.play().catch(() => {});
-  }
+  if (!Stream.inBuffer(t)) { const wasPlaying = !Q.audio.paused; startQuranAudio(t).then(() => { if (wasPlaying) Q.audio.play().catch(() => {}); }); }
+});
+/* Last-resort stall watchdog: if time hasn't moved for 8 s while "playing", restart from the same spot. */
+setInterval(() => {
+  if (mode !== 'quran' || Q.audio.paused || Q.audio.ended || !Q.url) { Q.stuck = 0; Q.lastT = -1; return; }
+  const t = Q.audio.currentTime;
+  Q.stuck = Math.abs(t - Q.lastT) < 0.05 ? Q.stuck + 2 : 0; Q.lastT = t;
+  if (Q.stuck >= 8) { Q.stuck = 0; Q.recoveries++; startQuranAudio(t + 0.01).then(() => Q.audio.play().catch(() => {})); }
 }, 2000);
 function ayahHTML(i) { return `${Q.verses[i] || ''} <span class="ayah-no">﴿${arDigits(i + 1)}﴾</span>`; }
 function showAyah(i, instant) {
@@ -808,9 +883,11 @@ async function playQuran(s, r, a = 1) {
     Q.verses = tx.verses.map(v => v.text_uthmani.trim());
     const f = au.audio_files[0];
     Q.times = (f.verse_timings || []).map(t => [t.timestamp_from, t.timestamp_to]);
-    Q.pendingSeek = (a > 1 && Q.times[a - 1]) ? Q.times[a - 1][0] / 1000 : 0;
-    Q.audio.src = f.audio_url; Q.audio.volume = S.qvol;
+    Q.url = f.audio_url; Q.dur = (f.duration || 0) / 1000;
+    if (!Q.dur && Q.times.length) Q.dur = Q.times[Q.times.length - 1][1] / 1000;
     showAyah(Math.max(0, Math.min(a, Q.verses.length) - 1), true);
+    await startQuranAudio((a > 1 && Q.times[a - 1]) ? Q.times[a - 1][0] / 1000 : 0);
+    if (token !== Q.token) return;
     await Q.audio.play().catch(e => { if (e && e.name === 'NotAllowedError') { stage.classList.add('paused'); $('qvMsg').textContent = 'اضغط تشغيل من جهاز التحكم'; } });
   } catch (e) {
     if (token !== Q.token) return;
@@ -834,11 +911,15 @@ Q.audio.addEventListener('play', () => { stage.classList.remove('paused'); $('qv
 Q.audio.addEventListener('pause', () => { if (mode === 'quran' && !Q.audio.ended) stage.classList.add('paused'); });
 Q.audio.addEventListener('ended', () => {
   if (mode !== 'quran') return;
-  if (S.repeat === 'one') { Q.audio.currentTime = 0; Q.audio.play(); }
+  if (S.repeat === 'one') playQuran(Q.s, Q.r);
   else if (S.repeat === 'next' && Q.s < 114) playQuran(Q.s + 1, Q.r);
   else setMode('dashboard');
 });
-Q.audio.addEventListener('error', () => { if (mode === 'quran' && Q.audio.src) { qMessage('تعذّر تشغيل الملف الصوتي'); } });
+Q.audio.addEventListener('error', () => {
+  if (mode !== 'quran' || !Q.url || Q.reopening) return;
+  if (Q.how === 'stream') { Q.how = 'direct'; Stream.stop(); const t = Q.audio.currentTime || 0; Q.audio.src = Q.url; Q.pendingSeek = t; Q.audio.play().catch(() => {}); }
+  else qMessage('تعذّر تشغيل الملف الصوتي');
+});
 function quranSeekAyah(d) {
   if (!Q.times.length) return;
   const i = clamp((Q.cur < 0 ? 0 : Q.cur) + d, 0, Q.times.length - 1);
@@ -846,11 +927,12 @@ function quranSeekAyah(d) {
 }
 
 /* ---------------- Athkar player (Hisn al-Muslim, with local fallback) ---------------- */
-const A = { audio: new Audio(), items: [], i: 0, title: '', timer: null, paused: false, auto: true, withAudio: true, token: 0 };
+const A = { audio: new Audio(), items: [], i: 0, title: '', timer: null, paused: false, auto: true, withAudio: true, token: 0, itemTok: 0 };
 const cleanHisn = s => String(s).replace(/\(\(|\)\)/g, '').replace(/\s+/g, ' ').trim();
 async function playAthkar(c, title, local, opts = {}) {
   Audio_.stop();
   const token = ++A.token;
+  clearBlobs();
   A.title = title || 'الأذكار'; A.items = []; A.i = 0; A.paused = false;
   A.auto = opts.auto !== false; A.withAudio = opts.audio !== false;
   $('avTitle').textContent = A.title; $('avMeta').textContent = ''; $('avRepeat').style.display = 'none';
@@ -889,11 +971,26 @@ function showItem(i) {
     box.classList.remove('fade');
   }, 450);
   if (A.paused) return;
+  const next = A.items[A.i + 1];
+  if (A.withAudio && next && next.audio) blobUrl(next.audio);          // prefetch the next dhikr's audio
   if (A.withAudio && it.audio) {
-    A.audio.src = it.audio; A.audio.volume = S.qvol;
-    A.audio.play().catch(() => scheduleNext(it));
+    const tok = ++A.itemTok;
+    blobUrl(it.audio).then(u => {
+      if (tok !== A.itemTok || mode !== 'athkar' || A.paused) return;
+      A.audio.src = u; A.audio.volume = S.qvol;
+      A.audio.play().catch(() => scheduleNext(it));
+    });
   } else scheduleNext(it);
 }
+/* Each dhikr file (~1 MB) is downloaded whole first and played from memory: no streaming stalls on the
+   Chromecast. Hisn al-Muslim allows this (CORS); if a download fails we fall back to the plain URL. */
+const blobCache = new Map();
+function blobUrl(url) {
+  if (!blobCache.has(url)) blobCache.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(b => URL.createObjectURL(b)).catch(() => { blobCache.delete(url); return url; }));
+  return blobCache.get(url);
+}
+function clearBlobs() { blobCache.forEach(p => p.then(u => { if (u.startsWith('blob:')) URL.revokeObjectURL(u); })); blobCache.clear(); }
 function scheduleNext(it) {
   clearTimeout(A.timer);
   if (!A.auto || A.paused || mode !== 'athkar') return;
@@ -911,9 +1008,9 @@ function togglePlay(want) {
   } else if (mode === 'athkar') {
     A.paused = want == null ? !A.paused : !want;
     stage.classList.toggle('paused', A.paused);
-    if (A.paused) { clearTimeout(A.timer); A.audio.pause(); }
-    else if (A.audio.getAttribute('src') && !A.audio.ended && A.withAudio) A.audio.play().catch(() => scheduleNext(A.items[A.i]));
-    else scheduleNext(A.items[A.i]);
+    if (A.paused) { clearTimeout(A.timer); A.itemTok++; A.audio.pause(); }
+    else if (A.audio.getAttribute('src') && A.audio.currentTime > 0 && !A.audio.ended && A.withAudio) A.audio.play().catch(() => scheduleNext(A.items[A.i]));
+    else showItem(A.i);   // nothing started yet for this dhikr: start it fresh
   }
 }
 function step(d) {
@@ -936,7 +1033,7 @@ function snapshot() {
               adh: Audio_.diag(), rc: Relay.reconnects };
   if (mode === 'quran') Object.assign(o, { s: Q.s, r: Q.r, ayah: Q.cur + 1, total: Q.verses.length, playing: !Q.audio.paused,
     pos: Math.round(Q.audio.currentTime || 0), dur: Math.round(Q.audio.duration || 0),
-    diag: { rs: Q.audio.readyState, ns: Q.audio.networkState, err: Q.audio.error ? Q.audio.error.code : 0, ev: Q.lastEv, rec: Q.recoveries,
+    diag: { how: Q.how, rs: Q.audio.readyState, ns: Q.audio.networkState, err: Q.audio.error ? Q.audio.error.code : 0, ev: Q.lastEv, rec: Q.recoveries,
             buf: Q.audio.buffered.length ? Math.round(Q.audio.buffered.end(Q.audio.buffered.length - 1)) : 0, muted: Q.audio.muted, v: Q.audio.volume } });
   if (mode === 'athkar') Object.assign(o, { title: A.title, item: A.i + 1, items: A.items.length, playing: !A.paused });
   if (mode === 'dashboard') { const a = amman(); const nx = nextPrayer(a.h * 3600 + a.mi * 60 + a.s); o.next = nameOf(nx.k, !nx.tomorrow && state.friday); o.left = nx.at - (a.h * 3600 + a.mi * 60 + a.s); }
@@ -958,7 +1055,7 @@ function handleCommand(m) {
     case 'ayah': quranSeekAyah(+m.d || 1); break;
     case 'stop': setMode('dashboard'); Audio_.stop(); break;
     case 'vol': S.qvol = clamp(+m.v, 0, 1); Q.audio.volume = A.audio.volume = S.qvol; S.volume = S.qvol; saveSettings(); break;
-    case 'adhanTest': setMode('dashboard'); Audio_.play(); setTimeout(sendStatus, 6000); break;
+    case 'adhanTest': setMode('dashboard'); Audio_.play(m.src || 0); setTimeout(sendStatus, 6000); break;
     case 'adhanStop': Audio_.stop(); break;
     case 'set':
       if (['ar','en'].includes(m.digits)) S.digits = m.digits;
