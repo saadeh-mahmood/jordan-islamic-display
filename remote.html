@@ -217,7 +217,9 @@ function toast(t, ms = 3000) { const el = $('toast'); el.textContent = t; el.cla
 let last = null, lastAt = 0;           // last status from the TV
 const waiters = new Map();
 function publish(obj) {
-  return fetch(RELAY + ROOM, { method: 'POST', body: JSON.stringify(obj), headers: { 'Cache': 'no' } })
+  obj.ts = Date.now();
+  // no custom headers → no CORS preflight → the command leaves in a single round trip
+  return fetch(RELAY + ROOM, { method: 'POST', body: JSON.stringify(obj) })
     .then(r => { if (r.status === 429) toast('تم تجاوز حدّ الرسائل اليومي للخدمة، حاول لاحقاً'); return r; })
     .catch(() => toast('لا يوجد اتصال بالإنترنت'));
 }
@@ -228,11 +230,17 @@ function waitStatus(id, ms) {
 /* send a command to the TV; if the display isn't open, ask the PC watcher to open it and pass the command along */
 async function send(cmd, args = {}, { ensure = false } = {}) {
   if (!ROOM) return;
+  if (cmd !== 'ping' && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(12);
   const id = uid();
   const msg = Object.assign({ t: 'cmd', to: 'tv', id, cmd }, args);
   publish(msg);
-  if (!ensure) return;
+  if (!ensure) {   // quick controls: confirm quietly, retry once if the TV didn't answer
+    if (!(await waitStatus(id, 4000))) { publish(Object.assign({}, msg)); if (!(await waitStatus(id, 4000))) setPill('', 'لم تستجب الشاشة'); }
+    return;
+  }
   setPill('wait', 'جارٍ الإرسال…');
+  if (await waitStatus(id, 5000)) return;
+  publish(Object.assign({}, msg));             // same id: the TV ignores it if the first one did arrive
   if (await waitStatus(id, 5000)) return;
   toast('الشاشة غير مفتوحة على التلفاز، جارٍ فتحها…', 6000);
   publish({ t: 'cmd', to: 'pc', id: uid(), cmd: 'cast', then: Object.assign({ cmd }, args) });
@@ -246,16 +254,33 @@ function onStatus(s) {
   setPill('on', 'الشاشة متصلة');
   renderNP();
 }
+/* reliable subscription: reconnect ourselves and fetch anything missed since the last event (?since=) */
+const R = { es: null, alive: 0, lastEvent: 0, retries: 0 };
 function connect() {
   if (!ROOM) return;
-  const es = new EventSource(RELAY + ROOM + '/sse');
-  es.onopen = () => { send('ping'); };
-  es.onmessage = e => { try { const ev = JSON.parse(e.data); if (ev.event !== 'message') return; const m = JSON.parse(ev.message); if (m.t === 'status') onStatus(m); } catch {} };
-  es.onerror = () => { if (Date.now() - lastAt > 60000) setPill('', 'غير متصلة'); };
+  try { R.es && R.es.close(); } catch {}
+  const es = new EventSource(RELAY + ROOM + '/sse' + (R.alive ? `?since=${R.alive - 3}` : ''));
+  R.es = es; R.lastEvent = Date.now();
+  es.onopen = () => { R.retries = 0; send('ping'); };
+  es.onmessage = e => {
+    R.lastEvent = Date.now();
+    try { const ev = JSON.parse(e.data); if (ev.time) R.alive = ev.time; if (ev.event !== 'message') return;
+          const m = JSON.parse(ev.message); if (m.t === 'status' && (!last || m.at >= last.at)) onStatus(m); } catch {}
+  };
+  es.onerror = () => {
+    if (R.es !== es) return;
+    es.close(); if (Date.now() - lastAt > 60000) setPill('', 'غير متصلة');
+    setTimeout(connect, Math.min(10000, 800 * ++R.retries));
+  };
 }
+setInterval(() => { if (ROOM && !document.hidden && Date.now() - R.lastEvent > 100000) connect(); }, 15000);
 function setPill(cls, text) { const p = $('pill'); p.className = 'pill ' + cls; $('pillT').textContent = text; }
 setTimeout(() => { if (!last) setPill('', 'الشاشة غير مفتوحة'); }, 7000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ROOM) send('ping'); });
+// phones freeze background tabs: when the remote comes back, reconnect if the stream went quiet, then refresh
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !ROOM) return;
+  if (Date.now() - R.lastEvent > 50000) connect(); else send('ping');
+});
 
 /* ---------------- now playing ---------------- */
 function fmt(s) { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
@@ -349,6 +374,9 @@ $('reload').onclick = () => { send('reload'); toast('جارٍ إعادة تحم�
 /* ---------------- transport ---------------- */
 document.querySelectorAll('.ctrls .cb').forEach(b => b.onclick = () => {
   const c = b.dataset.c;
+  // instant feedback; the TV's reply (about 1 s later) confirms or corrects it
+  if (last && c === 'toggle') { last = Object.assign({}, last, { playing: !last.playing, pos: last.playing ? last.pos + (Date.now() - last.at) / 1000 : last.pos, at: Date.now() }); renderNP(); }
+  if (last && c === 'stop') { last = Object.assign({}, last, { mode: 'dashboard', at: Date.now() }); renderNP(); }
   if (c === 'ayahBack') send('ayah', { d: -1 });
   else if (c === 'ayahFwd') send('ayah', { d: 1 });
   else send(c);

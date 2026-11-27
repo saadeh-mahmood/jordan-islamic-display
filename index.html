@@ -542,21 +542,31 @@ const Audio_ = (() => {
       t += notes.length * 0.42 + 2.0;
     }
   }
+  let st = 'idle', srcIdx = -1, lastErr = '', startTimer = null;
   function play() {
     stop();
-    if (!navigator.onLine) { chime(); return; }
+    if (!navigator.onLine) { st = 'chime-offline'; chime(); return; }
     let i = 0; playing = true;
-    const tryNext = () => {
+    const tryNext = why => {
+      clearTimeout(startTimer);
+      if (why) lastErr = `${srcIdx}:${why}`;
       if (!playing) return;
-      if (i >= ADHAN_SOURCES.length) { playing = false; chime(); return; }
-      el = new Audio(); el.preload = 'auto'; el.volume = S.volume; el.src = ADHAN_SOURCES[i++];
-      el.onerror = tryNext;
-      el.onended = () => { playing = false; };
-      el.play().catch(err => { if (err && err.name === 'NotAllowedError') { playing = false; chime(); } else tryNext(); });
+      if (i >= ADHAN_SOURCES.length) { playing = false; st = 'chime'; chime(); return; }
+      if (el) { el.onerror = null; el.onended = null; try { el.pause(); } catch {} }
+      srcIdx = i; st = 'loading';
+      el = new Audio(); el.preload = 'auto'; el.volume = Math.max(0.05, S.volume); el.src = ADHAN_SOURCES[i++];
+      const me = el;
+      el.onerror = () => { if (me === el) tryNext('err' + (me.error ? me.error.code : '')); };
+      el.onplaying = () => { if (me === el) { st = 'playing'; clearTimeout(startTimer); } };
+      el.onended = () => { if (me === el) { playing = false; st = 'ended'; } };
+      el.play().catch(err => { if (me !== el) return; if (err && err.name === 'NotAllowedError') { playing = false; st = 'blocked'; lastErr = 'NotAllowed'; chime(); } else tryNext(err && err.name); });
+      // if a source hasn't started within 12 s, move on to the next one
+      startTimer = setTimeout(() => { if (me === el && st === 'loading') tryNext('timeout'); }, 12000);
     };
     tryNext();
   }
-  function stop() { playing = false; if (el) { el.onerror = null; try { el.pause(); } catch {} el = null; } }
+  function stop() { playing = false; clearTimeout(startTimer); if (el) { el.onerror = null; el.onended = null; try { el.pause(); } catch {} el = null; } if (st === 'playing' || st === 'loading') st = 'stopped'; }
+  const diag = () => ({ st, i: srcIdx, t: el ? Math.round(el.currentTime) : 0, rs: el ? el.readyState : 0, v: el ? el.volume : 0, err: lastErr });
   function unlock() {
     ensureCtx();
     try {
@@ -565,7 +575,7 @@ const Audio_ = (() => {
     } catch {}
   }
   const autoplayAllowed = () => { const c = ensureCtx(); return !!c && c.state === 'running'; };
-  return { play, stop, chime, unlock, autoplayAllowed, isPlaying: () => playing };
+  return { play, stop, chime, unlock, autoplayAllowed, diag, isPlaying: () => playing };
 })();
 
 /* =====================================================================
@@ -715,8 +725,9 @@ function renderStatus() { $('status').textContent = `${state.data.source} · ${a
 let mode = 'dashboard';
 function setMode(m) {
   if (m === mode) return;
-  if (m !== 'quran') { Q.audio.pause(); }
-  if (m !== 'athkar') { clearTimeout(A.timer); A.audio.pause(); }
+  // leaving a player also cancels anything it is still loading (token bump), so audio can't start late
+  if (m !== 'quran') { Q.token++; Q.audio.pause(); Q.pendingSeek = 0; }
+  if (m !== 'athkar') { A.token++; clearTimeout(A.timer); A.audio.pause(); }
   mode = m; stage.dataset.mode = m;
   stage.classList.remove('paused');
   if (m === 'dashboard') { lastVerse = -1; renderVerse(true); lastDhikr = -1; }
@@ -771,6 +782,7 @@ async function playQuran(s, r, a = 1) {
   $('qvBism').style.visibility = (s === 1 || s === 9) ? 'hidden' : 'visible';
   $('qvFill').style.width = '0'; $('qvTime').textContent = fmtDur(0) + ' / ' + fmtDur(0); $('qvMsg').textContent = '';
   setMode('quran'); qMessage('جارٍ تحميل التلاوة…');
+  Q.token = token;   // setMode may have bumped it while switching
   try {
     const [tx, au] = await Promise.all([
       getJSON(`https://api.quran.com/api/v4/quran/verses/uthmani?chapter_number=${s}`),
@@ -828,6 +840,7 @@ async function playAthkar(c, title, local, opts = {}) {
   $('avTitle').textContent = A.title; $('avMeta').textContent = ''; $('avRepeat').style.display = 'none';
   $('avText').innerHTML = '<span class="pv-msg">جارٍ التحميل…</span>'; $('avFill').style.width = '0';
   setMode('athkar');
+  A.token = token;
   try {
     if (!c) throw new Error('local');
     const j = await getJSON(`https://www.hisnmuslim.com/api/ar/${c}.json`);
@@ -895,14 +908,16 @@ function step(d) {
 /* =====================================================================
    11. PHONE REMOTE — relay over ntfy.sh (room id = secret topic)
    ===================================================================== */
-const Relay = { connected: false, es: null };
+const Relay = { connected: false, es: null, alive: 0, lastEvent: 0, retries: 0, reconnects: 0, seen: [] };
 let statusTimer = null, lastAck = null;
 function publish(obj) {
   if (!ROOM) return;
-  fetch(RELAY + ROOM, { method: 'POST', body: JSON.stringify(obj), headers: { 'Cache': 'no' } }).catch(() => {});
+  // plain text body, no custom headers → no CORS preflight → one round trip
+  fetch(RELAY + ROOM, { method: 'POST', body: JSON.stringify(obj) }).catch(() => {});
 }
 function snapshot() {
-  const o = { t: 'status', mode, vol: S.qvol, digits: S.digits, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck };
+  const o = { t: 'status', mode, vol: S.qvol, digits: S.digits, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck,
+              adh: Audio_.diag(), rc: Relay.reconnects };
   if (mode === 'quran') Object.assign(o, { s: Q.s, r: Q.r, ayah: Q.cur + 1, total: Q.verses.length, playing: !Q.audio.paused,
     pos: Math.round(Q.audio.currentTime || 0), dur: Math.round(Q.audio.duration || 0),
     diag: { rs: Q.audio.readyState, ns: Q.audio.networkState, err: Q.audio.error ? Q.audio.error.code : 0, ev: Q.lastEv, rec: Q.recoveries,
@@ -927,7 +942,7 @@ function handleCommand(m) {
     case 'ayah': quranSeekAyah(+m.d || 1); break;
     case 'stop': setMode('dashboard'); Audio_.stop(); break;
     case 'vol': S.qvol = clamp(+m.v, 0, 1); Q.audio.volume = A.audio.volume = S.qvol; S.volume = S.qvol; saveSettings(); break;
-    case 'adhanTest': setMode('dashboard'); Audio_.unlock(); Audio_.play(); break;
+    case 'adhanTest': setMode('dashboard'); Audio_.play(); setTimeout(sendStatus, 6000); break;
     case 'adhanStop': Audio_.stop(); break;
     case 'set':
       if (['ar','en'].includes(m.digits)) S.digits = m.digits;
@@ -938,17 +953,39 @@ function handleCommand(m) {
   }
   sendStatus();
 }
+/* Reliable subscription: on any drop we reconnect ourselves and ask the relay for everything since the
+   last event we saw (?since=<server time>), so no command is lost. Duplicates and stale commands are ignored. */
 function connectRelay() {
   if (!ROOM || !window.EventSource) return;
   try { Relay.es && Relay.es.close(); } catch {}
-  const es = new EventSource(RELAY + ROOM + '/sse');
-  Relay.es = es;
-  es.onopen = () => { Relay.connected = true; renderStatus(); };
-  es.onerror = () => { Relay.connected = false; renderStatus(); };  // EventSource reconnects by itself
+  const since = Relay.alive ? `?since=${Relay.alive - 3}` : '';
+  const es = new EventSource(RELAY + ROOM + '/sse' + since);
+  Relay.es = es; Relay.lastEvent = Date.now();
+  es.onopen = () => { Relay.connected = true; Relay.retries = 0; renderStatus(); };
+  es.onerror = () => {
+    if (Relay.es !== es) return;
+    Relay.connected = false; renderStatus(); es.close(); Relay.reconnects++;
+    setTimeout(connectRelay, Math.min(15000, 1000 * ++Relay.retries));
+  };
   es.onmessage = e => {
-    try { const ev = JSON.parse(e.data); if (ev.event === 'message') handleCommand(JSON.parse(ev.message)); } catch {}
+    Relay.lastEvent = Date.now();
+    try {
+      const ev = JSON.parse(e.data);
+      if (ev.time) Relay.alive = ev.time;
+      if (ev.event !== 'message') return;
+      const m = JSON.parse(ev.message);
+      if (m.t !== 'cmd' || m.to === 'pc') return;
+      if (m.id) {
+        if (Relay.seen.includes(m.id)) { lastAck = m.id; sendStatus(); return; }   // a retry: just confirm again
+        Relay.seen.push(m.id); if (Relay.seen.length > 100) Relay.seen.shift();
+      }
+      if (m.ts && Math.abs(Date.now() - m.ts) > 120000) return;   // replayed but too old to act on
+      handleCommand(m);
+    } catch {}
   };
 }
+// ntfy sends a keepalive every ~45 s; if nothing arrives for 2 minutes the stream is dead without an error
+setInterval(() => { if (ROOM && Date.now() - Relay.lastEvent > 120000) { Relay.reconnects++; connectRelay(); } }, 20000);
 
 /* =====================================================================
    12. MAIN LOOP
