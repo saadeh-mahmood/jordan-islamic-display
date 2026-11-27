@@ -261,7 +261,6 @@ const ADHAN_SOURCES = [
   'https://www.islamcan.com/audio/adhan/azan3.mp3',   // 0.98 MB, ~3:16
   'https://cdn.aladhan.com/audio/adhans/a1.mp3'       // 3.4 MB,  ~3:34
 ];
-const RELAY = 'https://ntfy.sh/';  // pub/sub relay used by the phone remote (room id = secret topic)
 const KEYS = ['fajr','sunrise','dhuhr','asr','maghrib','isha'];
 const PRAYERS = ['fajr','dhuhr','asr','maghrib','isha'];
 const NAMES = { fajr:'الفجر', sunrise:'الشروق', dhuhr:'الظهر', asr:'العصر', maghrib:'المغرب', isha:'العشاء' };
@@ -963,6 +962,7 @@ function showItem(i) {
   clearTimeout(A.timer); A.audio.pause();
   if (i >= A.items.length) { setMode('dashboard'); return; }
   A.i = Math.max(0, i);
+  sendStatus();
   const it = A.items[A.i], box = $('avBox');
   box.classList.add('fade');
   setTimeout(() => {
@@ -1023,14 +1023,16 @@ function step(d) {
 }
 
 /* =====================================================================
-   11. PHONE REMOTE — relay over ntfy.sh (room id = secret topic)
+   11. PHONE REMOTE — MQTT over secure WebSocket (public HiveMQ broker)
+       topics: jid/<room>/cmd    commands from the phone (and for the PC watcher)
+               jid/<room>/status this display's state, retained, with an "offline" last-will
    ===================================================================== */
-const Relay = { connected: false, es: null, alive: 0, lastEvent: 0, retries: 0, reconnects: 0, seen: [] };
+const Relay = { connected: false, client: null, reconnects: 0, seen: [] };
+const TOPIC = { cmd: `jid/${ROOM}/cmd`, status: `jid/${ROOM}/status` };
 let statusTimer = null, lastAck = null;
 function publish(obj) {
-  if (!ROOM) return;
-  // plain text body, no custom headers → no CORS preflight → one round trip
-  fetch(RELAY + ROOM, { method: 'POST', body: JSON.stringify(obj) }).catch(() => {});
+  if (!ROOM || !Relay.client || !Relay.connected) return;
+  Relay.client.publish(TOPIC.status, JSON.stringify(obj), { qos: 1, retain: true });
 }
 function snapshot() {
   const o = { t: 'status', mode, vol: S.qvol, digits: S.digits, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck,
@@ -1070,39 +1072,47 @@ function handleCommand(m) {
   }
   sendStatus();
 }
-/* Reliable subscription: on any drop we reconnect ourselves and ask the relay for everything since the
-   last event we saw (?since=<server time>), so no command is lost. Duplicates and stale commands are ignored. */
-function connectRelay() {
-  if (!ROOM || !window.EventSource) return;
-  try { Relay.es && Relay.es.close(); } catch {}
-  const since = Relay.alive ? `?since=${Relay.alive - 3}` : '';
-  const es = new EventSource(RELAY + ROOM + '/sse' + since);
-  Relay.es = es; Relay.lastEvent = Date.now();
-  es.onopen = () => { Relay.connected = true; Relay.retries = 0; renderStatus(); };
-  es.onerror = () => {
-    if (Relay.es !== es) return;
-    Relay.connected = false; renderStatus(); es.close(); Relay.reconnects++;
-    setTimeout(connectRelay, Math.min(15000, 1000 * ++Relay.retries));
-  };
-  es.onmessage = e => {
-    Relay.lastEvent = Date.now();
-    try {
-      const ev = JSON.parse(e.data);
-      if (ev.time) Relay.alive = ev.time;
-      if (ev.event !== 'message') return;
-      const m = JSON.parse(ev.message);
-      if (m.t !== 'cmd' || m.to === 'pc') return;
-      if (m.id) {
-        if (Relay.seen.includes(m.id)) { lastAck = m.id; sendStatus(); return; }   // a retry: just confirm again
-        Relay.seen.push(m.id); if (Relay.seen.length > 100) Relay.seen.shift();
-      }
-      if (m.ts && Math.abs(Date.now() - m.ts) > 120000) return;   // replayed but too old to act on
-      handleCommand(m);
-    } catch {}
-  };
+/* MQTT client (mqtt.js, loaded from a CDN) — reconnects by itself every 2 s after any drop.
+   Duplicate command ids (phone retries) are confirmed again but not re-run; stale commands are ignored. */
+const MQTT_URL = 'wss://broker.hivemq.com:8884/mqtt';
+const MQTT_LIBS = ['https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js', 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js'];
+function loadMqtt(i = 0) {
+  return new Promise((res, rej) => {
+    if (window.mqtt) return res();
+    if (i >= MQTT_LIBS.length) return rej(new Error('mqtt.js unavailable'));
+    const s = document.createElement('script'); s.src = MQTT_LIBS[i];
+    s.onload = () => res(); s.onerror = () => loadMqtt(i + 1).then(res, rej);
+    document.head.appendChild(s);
+  });
 }
-// ntfy sends a keepalive every ~45 s; if nothing arrives for 2 minutes the stream is dead without an error
-setInterval(() => { if (ROOM && Date.now() - Relay.lastEvent > 120000) { Relay.reconnects++; connectRelay(); } }, 20000);
+function onRelayMessage(topic, payload) {
+  try {
+    const m = JSON.parse(payload.toString());
+    if (!m || m.t !== 'cmd' || m.to === 'pc') return;
+    if (m.id) {
+      if (Relay.seen.includes(m.id)) { lastAck = m.id; sendStatus(); return; }   // a retry: just confirm again
+      Relay.seen.push(m.id); if (Relay.seen.length > 100) Relay.seen.shift();
+    }
+    if (m.ts && Math.abs(Date.now() - m.ts) > 120000) return;
+    handleCommand(m);
+  } catch {}
+}
+async function connectRelay() {
+  if (!ROOM) return;
+  try { await loadMqtt(); } catch { setTimeout(connectRelay, 30000); return; }
+  const c = mqtt.connect(MQTT_URL, {
+    clientId: 'jid-tv-' + Math.random().toString(36).slice(2, 10), clean: true, keepalive: 30,
+    reconnectPeriod: 2000, connectTimeout: 10000, resubscribe: true,
+    will: { topic: TOPIC.status, payload: JSON.stringify({ t: 'status', mode: 'offline', at: Date.now() }), qos: 1, retain: true }
+  });
+  Relay.client = c;
+  c.on('connect', () => { Relay.connected = true; c.subscribe(TOPIC.cmd, { qos: 1 }); renderStatus(); sendStatus(); });
+  c.on('reconnect', () => { Relay.reconnects++; });
+  c.on('close', () => { Relay.connected = false; renderStatus(); });
+  c.on('message', onRelayMessage);
+}
+// while something is playing, refresh the phone's view every 15 s (messages are free on MQTT)
+setInterval(() => { if (mode !== 'dashboard') sendStatus(); }, 15000);
 
 /* =====================================================================
    12. MAIN LOOP

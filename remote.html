@@ -172,7 +172,6 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
 <script>
 (() => {
 'use strict';
-const RELAY = 'https://ntfy.sh/';
 const SURAHS = [['الفاتحة',7,1],['البقرة',286,0],['آل عمران',200,0],['النساء',176,0],['المائدة',120,0],['الأنعام',165,1],['الأعراف',206,1],['الأنفال',75,0],['التوبة',129,0],['يونس',109,1],['هود',123,1],['يوسف',111,1],['الرعد',43,0],['إبراهيم',52,1],['الحجر',99,1],['النحل',128,1],['الإسراء',111,1],['الكهف',110,1],['مريم',98,1],['طه',135,1],['الأنبياء',112,1],['الحج',78,0],['المؤمنون',118,1],['النور',64,0],['الفرقان',77,1],['الشعراء',227,1],['النمل',93,1],['القصص',88,1],['العنكبوت',69,1],['الروم',60,1],['لقمان',34,1],['السجدة',30,1],['الأحزاب',73,0],['سبأ',54,1],['فاطر',45,1],['يس',83,1],['الصافات',182,1],['ص',88,1],['الزمر',75,1],['غافر',85,1],['فصلت',54,1],['الشورى',53,1],['الزخرف',89,1],['الدخان',59,1],['الجاثية',37,1],['الأحقاف',35,1],['محمد',38,0],['الفتح',29,0],['الحجرات',18,0],['ق',45,1],['الذاريات',60,1],['الطور',49,1],['النجم',62,1],['القمر',55,1],['الرحمن',78,0],['الواقعة',96,1],['الحديد',29,0],['المجادلة',22,0],['الحشر',24,0],['الممتحنة',13,0],['الصف',14,0],['الجمعة',11,0],['المنافقون',11,0],['التغابن',18,0],['الطلاق',12,0],['التحريم',12,0],['الملك',30,1],['القلم',52,1],['الحاقة',52,1],['المعارج',44,1],['نوح',28,1],['الجن',28,1],['المزمل',20,1],['المدثر',56,1],['القيامة',40,1],['الإنسان',31,0],['المرسلات',50,1],['النبأ',40,1],['النازعات',46,1],['عبس',42,1],['التكوير',29,1],['الانفطار',19,1],['المطففين',36,1],['الانشقاق',25,1],['البروج',22,1],['الطارق',17,1],['الأعلى',19,1],['الغاشية',26,1],['الفجر',30,1],['البلد',20,1],['الشمس',15,1],['الليل',21,1],['الضحى',11,1],['الشرح',8,1],['التين',8,1],['العلق',19,1],['القدر',5,1],['البينة',8,0],['الزلزلة',8,0],['العاديات',11,1],['القارعة',11,1],['التكاثر',8,1],['العصر',3,1],['الهمزة',9,1],['الفيل',5,1],['قريش',4,1],['الماعون',7,1],['الكوثر',3,1],['الكافرون',6,1],['النصر',3,0],['المسد',5,1],['الإخلاص',4,1],['الفلق',5,1],['الناس',6,1]];
 const RECITERS = [[7,'مشاري راشد العفاسي','مرتّل'],[3,'عبد الرحمن السديس','مرتّل'],[10,'سعود الشريم','مرتّل'],[97,'ياسر الدوسري','مرتّل'],
   [2,'عبد الباسط عبد الصمد','مرتّل'],[1,'عبد الباسط عبد الصمد','مجوّد'],[6,'محمود خليل الحصري','مرتّل'],[12,'محمود خليل الحصري','معلّم'],
@@ -213,15 +212,19 @@ $('roomCode').textContent = ROOM;
 let toastT;
 function toast(t, ms = 3000) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
 
-/* ---------------- relay ---------------- */
+/* ---------------- relay: MQTT over secure WebSocket (public HiveMQ broker) ----------------
+   jid/<room>/cmd     commands to the TV (and to the PC watcher)
+   jid/<room>/status  the TV's state, retained by the broker (so it arrives the moment we connect),
+                      replaced by {"mode":"offline"} automatically if the TV disconnects */
 let last = null, lastAt = 0;           // last status from the TV
 const waiters = new Map();
+const TOPIC = { cmd: `jid/${ROOM}/cmd`, status: `jid/${ROOM}/status` };
+let client = null;
+const tvOffline = () => !last || last.mode === 'offline';
 function publish(obj) {
   obj.ts = Date.now();
-  // no custom headers → no CORS preflight → the command leaves in a single round trip
-  return fetch(RELAY + ROOM, { method: 'POST', body: JSON.stringify(obj) })
-    .then(r => { if (r.status === 429) toast('تم تجاوز حدّ الرسائل اليومي للخدمة، حاول لاحقاً'); return r; })
-    .catch(() => toast('لا يوجد اتصال بالإنترنت'));
+  if (!client) return;
+  client.publish(TOPIC.cmd, JSON.stringify(obj), { qos: 1 });   // queued by mqtt.js if we're momentarily offline
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
 function waitStatus(id, ms) {
@@ -233,53 +236,45 @@ async function send(cmd, args = {}, { ensure = false } = {}) {
   if (cmd !== 'ping' && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(12);
   const id = uid();
   const msg = Object.assign({ t: 'cmd', to: 'tv', id, cmd }, args);
+  const openViaPc = async () => {
+    toast('الشاشة غير مفتوحة على التلفاز، جارٍ فتحها…', 8000);
+    setPill('wait', 'جارٍ فتح الشاشة…');
+    publish({ t: 'cmd', to: 'pc', id: uid(), cmd: 'cast', then: Object.assign({ cmd }, args) });
+    if (await waitStatus('*', 45000)) toast('تم فتح الشاشة على التلفاز');
+    else { setPill('', 'الشاشة غير مفتوحة'); toast('تعذّر الوصول إلى الشاشة. تأكّد أن الكمبيوتر يعمل، أو استخدم زر البثّ.', 6000); }
+  };
+  if (ensure && tvOffline() && client && client.connected && last) return openViaPc();   // known offline: don't wait
   publish(msg);
-  if (!ensure) {   // quick controls: confirm quietly, retry once if the TV didn't answer
-    if (!(await waitStatus(id, 4000))) { publish(Object.assign({}, msg)); if (!(await waitStatus(id, 4000))) setPill('', 'لم تستجب الشاشة'); }
-    return;
-  }
-  setPill('wait', 'جارٍ الإرسال…');
-  if (await waitStatus(id, 5000)) return;
+  if (await waitStatus(id, 2500)) return;
   publish(Object.assign({}, msg));             // same id: the TV ignores it if the first one did arrive
-  if (await waitStatus(id, 5000)) return;
-  toast('الشاشة غير مفتوحة على التلفاز، جارٍ فتحها…', 6000);
-  publish({ t: 'cmd', to: 'pc', id: uid(), cmd: 'cast', then: Object.assign({ cmd }, args) });
-  if (await waitStatus('*', 45000)) toast('تم فتح الشاشة على التلفاز');
-  else { setPill('', 'غير متصلة'); toast('تعذّر الوصول إلى الشاشة. تأكّد أن الكمبيوتر يعمل، أو استخدم زر البثّ.', 6000); }
+  if (await waitStatus(id, 3000)) return;
+  if (ensure) return openViaPc();
+  setPill('', 'لم تستجب الشاشة');
 }
 function onStatus(s) {
   last = s; lastAt = Date.now();
+  if (s.mode === 'offline') { setPill('', 'الشاشة غير مفتوحة'); renderNP(); return; }
   if (s.ack && waiters.has(s.ack)) waiters.get(s.ack)();
   if (waiters.has('*')) waiters.get('*')();
   setPill('on', 'الشاشة متصلة');
   renderNP();
 }
-/* reliable subscription: reconnect ourselves and fetch anything missed since the last event (?since=) */
-const R = { es: null, alive: 0, lastEvent: 0, retries: 0 };
+const MQTT_URL = 'wss://broker.hivemq.com:8884/mqtt';
 function connect() {
-  if (!ROOM) return;
-  try { R.es && R.es.close(); } catch {}
-  const es = new EventSource(RELAY + ROOM + '/sse' + (R.alive ? `?since=${R.alive - 3}` : ''));
-  R.es = es; R.lastEvent = Date.now();
-  es.onopen = () => { R.retries = 0; send('ping'); };
-  es.onmessage = e => {
-    R.lastEvent = Date.now();
-    try { const ev = JSON.parse(e.data); if (ev.time) R.alive = ev.time; if (ev.event !== 'message') return;
-          const m = JSON.parse(ev.message); if (m.t === 'status' && (!last || m.at >= last.at)) onStatus(m); } catch {}
-  };
-  es.onerror = () => {
-    if (R.es !== es) return;
-    es.close(); if (Date.now() - lastAt > 60000) setPill('', 'غير متصلة');
-    setTimeout(connect, Math.min(10000, 800 * ++R.retries));
-  };
+  if (!ROOM || !window.mqtt) return;
+  client = mqtt.connect(MQTT_URL, { clientId: 'jid-remote-' + uid(), clean: true, keepalive: 30, reconnectPeriod: 1500, connectTimeout: 10000, resubscribe: true });
+  client.on('connect', () => { client.subscribe(TOPIC.status, { qos: 1 }); if (!last) setPill('wait', 'جارٍ الاتصال بالشاشة…'); });
+  client.on('offline', () => setPill('', 'لا يوجد اتصال بالإنترنت'));
+  client.on('message', (topic, payload) => {
+    try { const m = JSON.parse(payload.toString()); if (m.t === 'status' && (!last || m.at >= last.at || m.mode === 'offline' || last.mode === 'offline')) onStatus(m); } catch {}
+  });
 }
-setInterval(() => { if (ROOM && !document.hidden && Date.now() - R.lastEvent > 100000) connect(); }, 15000);
 function setPill(cls, text) { const p = $('pill'); p.className = 'pill ' + cls; $('pillT').textContent = text; }
-setTimeout(() => { if (!last) setPill('', 'الشاشة غير مفتوحة'); }, 7000);
-// phones freeze background tabs: when the remote comes back, reconnect if the stream went quiet, then refresh
+setTimeout(() => { if (!last) setPill('', 'الشاشة غير مفتوحة'); }, 8000);
+// phones freeze background tabs: when the remote comes back, make sure we're connected and refresh
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !ROOM) return;
-  if (Date.now() - R.lastEvent > 50000) connect(); else send('ping');
+  if (document.hidden || !ROOM || !client) return;
+  if (!client.connected) client.reconnect(); else if (!tvOffline()) send('ping');
 });
 
 /* ---------------- now playing ---------------- */
@@ -287,6 +282,10 @@ function fmt(s) { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600)
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
 function renderNP() {
   const s = last; if (!s) return;
+  if (s.mode === 'offline') {
+    $('npT').textContent = 'الشاشة غير مفتوحة على التلفاز'; $('npS').textContent = 'اختر سورة أو أذكاراً وستُفتح الشاشة تلقائياً';
+    $('npFill').style.width = '0'; $('ppIc').innerHTML = '<path d="M8 5v14l11-7z"/>'; return;
+  }
   const el = (Date.now() - s.at) / 1000;
   let t = '—', sub = '', pct = 0;
   if (s.mode === 'quran') {
@@ -399,7 +398,13 @@ window.__onGCastApiAvailable = ok => {
 };
 const cs = document.createElement('script'); cs.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; document.head.appendChild(cs);
 
-connect();
+// MQTT client library (pinned version, two CDNs)
+(function loadMqtt(urls) {
+  if (!urls.length) { setPill('', 'تعذّر تحميل مكتبة الاتصال'); return; }
+  const s = document.createElement('script'); s.src = urls[0];
+  s.onload = connect; s.onerror = () => loadMqtt(urls.slice(1));
+  document.head.appendChild(s);
+})(['https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js', 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js']);
 })();
 </script>
 </body>
