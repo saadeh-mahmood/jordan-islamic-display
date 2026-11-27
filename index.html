@@ -3,18 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jordan Islamic Display · عمّان</title>
+<title>شاشة عمّان الإسلامية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Cinzel:wght@500;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --em-950:#021a13; --em-900:#03261c; --em-800:#063a2b; --em-700:#0a4d39; --em-600:#0f6248;
   --gold:#d4af37; --gold-l:#f3dc92; --gold-d:#9c7a1f; --ink:#f8f4e7; --muted:#a9c2b5;
   --ar:'Amiri','Noto Naskh Arabic','Scheherazade New','Traditional Arabic',serif;
   --quran:'Amiri Quran','Amiri','Noto Naskh Arabic','Scheherazade New',serif;
-  --en:'Inter','Roboto','Segoe UI',Arial,sans-serif;
-  --deco:'Cinzel','Georgia',serif;
+  --num:'Inter','Roboto','Segoe UI','Amiri',Arial,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--em-950);color:var(--ink);cursor:default}
@@ -24,162 +23,216 @@ body{-webkit-font-smoothing:antialiased}
     radial-gradient(ellipse at 50% 0%, rgba(212,175,55,.16), transparent 55%),
     radial-gradient(ellipse at 50% 120%, rgba(15,98,72,.55), transparent 60%),
     linear-gradient(160deg,var(--em-800),var(--em-900) 55%,var(--em-950));}
-#pattern{position:absolute;inset:-40px;opacity:.11;pointer-events:none;
+#pattern{position:absolute;inset:-40px;opacity:.11;pointer-events:none;transition:transform 6s ease-in-out;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23d4af37' stroke-width='1.4'%3E%3Crect x='30' y='30' width='60' height='60'/%3E%3Crect x='30' y='30' width='60' height='60' transform='rotate(45 60 60)'/%3E%3Ccircle cx='60' cy='60' r='16'/%3E%3Cpath d='M0 0L30 30M120 0L90 30M0 120L30 90M120 120L90 90M60 0V17.6M60 120V102.4M0 60H17.6M120 60H102.4'/%3E%3C/g%3E%3C/svg%3E");
   background-size:120px 120px;}
-#shift{position:absolute;inset:0;padding:30px 46px;display:grid;grid-template-rows:150px 1fr 236px;gap:24px;transition:transform 6s ease-in-out}
+#shift{position:absolute;inset:0;padding:30px 46px;display:grid;grid-template-rows:150px 1fr;gap:24px;transition:transform 6s ease-in-out}
+.ar{font-family:var(--ar)}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
 
 /* ---------- header ---------- */
-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px}
-.date-block{display:flex;flex-direction:column;gap:4px}
-.date-block.right{text-align:right;align-items:flex-end}
-.date-ar{font-family:var(--ar);font-size:46px;font-weight:700;color:var(--gold-l);line-height:1.15;direction:rtl}
-.date-en{font-family:var(--en);font-size:27px;color:var(--muted);letter-spacing:.5px}
-.clock-wrap{text-align:center}
-#clock{font-family:var(--en);font-weight:800;font-size:112px;line-height:1;letter-spacing:2px;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 30px rgba(212,175,55,.25)}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;direction:rtl}
+.date-block{display:flex;flex-direction:column;gap:2px}
+.date-block.left{text-align:left;align-items:flex-end}
+.date-main{font-family:var(--ar);font-size:50px;font-weight:700;color:var(--gold-l);line-height:1.2}
+.date-sub{font-family:var(--ar);font-size:34px;color:var(--muted);line-height:1.2}
+.clock-wrap{text-align:center;direction:ltr}
+#clock{font-family:var(--num);font-weight:800;font-size:112px;line-height:1;letter-spacing:2px;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 30px rgba(212,175,55,.25)}
 #clock .sec{color:var(--gold);font-size:70px}
-.place{font-family:var(--en);font-size:22px;color:var(--muted);letter-spacing:3px;margin-top:8px;text-transform:uppercase}
-.place b{font-family:var(--ar);font-size:28px;color:var(--gold-l);letter-spacing:0;text-transform:none;font-weight:400}
+.place{font-family:var(--ar);font-size:32px;color:var(--gold-l);margin-top:6px}
+
+/* ---------- views ---------- */
+#views{position:relative;min-height:0}
+.view{position:absolute;inset:0;display:none}
+#stage[data-mode="dashboard"] #dash{display:grid}
+#stage[data-mode="quran"] #quranView{display:flex}
+#stage[data-mode="athkar"] #athkarView{display:flex}
+#dash{grid-template-rows:1fr 236px;gap:24px}
 
 /* ---------- cards ---------- */
-main{display:grid;grid-template-columns:720px 1fr;gap:28px;min-height:0}
+main{display:grid;grid-template-columns:720px 1fr;gap:28px;min-height:0;direction:rtl}
 .col{display:flex;flex-direction:column;gap:24px;min-height:0}
 .card{position:relative;border-radius:26px;background:linear-gradient(180deg,rgba(10,77,57,.78),rgba(3,38,28,.82));
   border:1.5px solid rgba(212,175,55,.45);box-shadow:inset 0 0 0 6px rgba(3,38,28,.6),inset 0 0 0 7.5px rgba(212,175,55,.22),0 18px 40px rgba(0,0,0,.35);
   padding:26px 34px;min-height:0;overflow:hidden}
 .card::before,.card::after{content:"۞";position:absolute;top:12px;font-size:26px;color:rgba(212,175,55,.55);font-family:var(--ar)}
 .card::before{left:20px}.card::after{right:20px}
-.card-title{display:flex;justify-content:center;align-items:baseline;gap:16px;color:var(--gold);font-family:var(--deco);font-size:22px;letter-spacing:4px;text-transform:uppercase}
-.card-title .ar{font-family:var(--ar);font-size:32px;letter-spacing:0;text-transform:none;color:var(--gold-l)}
+.card-title{text-align:center;font-family:var(--ar);font-size:36px;color:var(--gold);line-height:1.2}
 
 #nextCard{height:300px;flex:none;text-align:center;display:flex;flex-direction:column;justify-content:center}
-#nextName{display:flex;justify-content:center;align-items:baseline;gap:22px;margin-top:6px}
-#nextName .ar{font-family:var(--ar);font-size:72px;font-weight:700;color:var(--gold-l);line-height:1.1}
-#nextName .en{font-family:var(--deco);font-size:38px;color:var(--ink);letter-spacing:2px}
-#countdown{font-family:var(--en);font-weight:800;font-size:128px;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:3px;color:var(--ink)}
+#nextName{font-family:var(--ar);font-size:84px;font-weight:700;color:var(--gold-l);line-height:1.15}
+#countdown{font-family:var(--num);font-weight:800;font-size:128px;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:3px;color:var(--ink);direction:ltr}
 #nextCard.soon #countdown{color:var(--gold-l);animation:pulse 2s ease-in-out infinite}
-#nowBanner{display:none;font-family:var(--ar);font-size:38px;color:var(--em-950);background:linear-gradient(90deg,var(--gold-d),var(--gold-l),var(--gold-d));border-radius:14px;padding:2px 18px;margin:0 auto 4px;direction:rtl}
+#nowBanner{display:none;font-family:var(--ar);font-size:42px;color:var(--em-950);background:linear-gradient(90deg,var(--gold-d),var(--gold-l),var(--gold-d));border-radius:14px;padding:0 22px;margin:0 auto 4px}
 #nextCard.now #nowBanner{display:inline-block;animation:pulse 2.4s ease-in-out infinite}
 #nextCard.now .card-title{display:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.72}}
 
 #dhikrCard{flex:1;display:flex;flex-direction:column}
 #dhikrBox{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity .9s}
-#dhikrInner{text-align:center;width:100%}
-#dhikrAr{font-family:var(--ar);direction:rtl;color:var(--ink);line-height:1.75;font-size:40px}
-#dhikrNote{font-family:var(--en);color:var(--muted);font-size:23px;margin-top:10px;line-height:1.35}
-#dhikrNote .rep{color:var(--gold);font-weight:600}
+#dhikrInner{text-align:center;width:100%;direction:rtl}
+#dhikrAr{font-family:var(--ar);color:var(--ink);line-height:1.75;font-size:44px}
+#dhikrNote{font-family:var(--ar);color:var(--muted);font-size:30px;margin-top:8px;line-height:1.4}
+#dhikrNote .rep{color:var(--gold);font-weight:700}
 
 #verseCard{display:flex;flex-direction:column}
 #verseBox{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity 1s}
-#verseInner{text-align:center;width:100%;padding:0 10px}
-#verseAr{font-family:var(--quran);direction:rtl;font-size:62px;line-height:2.0;color:var(--ink);text-shadow:0 2px 12px rgba(0,0,0,.35)}
-#verseEn{font-family:var(--en);font-size:30px;line-height:1.45;color:#d9e6de;margin-top:16px;font-style:italic}
-#verseRef{margin-top:16px;font-family:var(--deco);color:var(--gold);font-size:26px;letter-spacing:2px}
-#verseRef .ar{font-family:var(--ar);font-size:30px;letter-spacing:0;color:var(--gold-l)}
+#verseInner{text-align:center;width:100%;padding:0 10px;direction:rtl}
+#verseAr{font-family:var(--quran);font-size:72px;line-height:2.0;color:var(--ink);text-shadow:0 2px 12px rgba(0,0,0,.35)}
+#verseRef{margin-top:18px;font-family:var(--ar);color:var(--gold-l);font-size:38px}
+#verseRef .tag{color:var(--gold);margin-inline-start:14px}
 .fade{opacity:0 !important}
 
 /* ---------- prayer tiles ---------- */
-footer{display:grid;grid-template-columns:repeat(6,1fr);gap:20px;position:relative}
+footer{display:grid;grid-template-columns:repeat(6,1fr);gap:20px;position:relative;direction:rtl}
 .tile{position:relative;border-radius:24px;border:1.5px solid rgba(212,175,55,.38);background:linear-gradient(180deg,rgba(10,77,57,.72),rgba(3,38,28,.85));
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:all .8s}
-.tile .ar{font-family:var(--ar);font-size:48px;font-weight:700;color:var(--gold-l);line-height:1.2}
-.tile .en{font-family:var(--deco);font-size:23px;letter-spacing:3px;color:var(--muted);text-transform:uppercase}
-.tile .t{font-family:var(--en);font-weight:800;font-size:72px;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--ink)}
-.tile .t small{font-size:28px;font-weight:600;color:var(--muted);margin-left:6px}
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:all .8s}
+.tile .ar{font-size:58px;font-weight:700;color:var(--gold-l);line-height:1.2}
+.tile .t{font-family:var(--num);font-weight:800;font-size:84px;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--ink);direction:ltr}
+.tile .t small{font-family:var(--ar);font-size:34px;font-weight:700;color:var(--muted);margin-left:8px}
 .tile.past{opacity:.55}
 .tile.sunrise .ar{color:#e8c98a}
 .tile.current{border-color:var(--gold);box-shadow:0 0 0 2px rgba(212,175,55,.35)}
 .tile.next{background:linear-gradient(180deg,#f3dc92,#d4af37 60%,#a8841f);border-color:#fff3c4;box-shadow:0 0 38px rgba(212,175,55,.55);transform:translateY(-6px)}
 .tile.next .ar,.tile.next .t{color:var(--em-950)}
-.tile.next .en{color:#0a4d39}
 .tile.next .t small{color:#0a4d39}
-.tile .badge{position:absolute;top:10px;font-family:var(--en);font-size:16px;letter-spacing:2px;color:var(--em-950);background:var(--gold-l);border-radius:10px;padding:2px 10px;display:none}
+.tile .badge{position:absolute;top:10px;font-family:var(--ar);font-size:24px;color:var(--em-950);background:var(--gold-l);border-radius:10px;padding:0 12px;display:none}
 .tile.current .badge{display:block}
-#status{position:absolute;right:10px;bottom:-26px;font-family:var(--en);font-size:15px;color:rgba(169,194,181,.55);letter-spacing:1px}
+#status{position:absolute;left:10px;bottom:-30px;font-family:var(--ar);font-size:20px;color:rgba(169,194,181,.5);direction:rtl}
 
-/* ---------- gear / settings ---------- */
+/* ---------- Quran & Athkar player views ---------- */
+.pv{flex-direction:column;gap:22px;direction:rtl}
+.pv-head{display:flex;align-items:flex-end;justify-content:center;gap:34px;height:96px;flex:none}
+.pv-title{font-family:var(--ar);font-weight:700;font-size:84px;line-height:1;color:var(--gold-l);text-shadow:0 0 30px rgba(212,175,55,.3)}
+.pv-meta{font-family:var(--ar);font-size:38px;color:var(--muted);padding-bottom:6px}
+.pv-card{flex:1;display:flex;flex-direction:column;padding:34px 60px}
+.pv-bism{font-family:var(--quran);font-size:52px;color:var(--gold);text-align:center;line-height:1.6;flex:none}
+.pv-box{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity .6s}
+.pv-inner{text-align:center;width:100%}
+#qvAyah{font-family:var(--quran);font-size:96px;line-height:2.05;color:var(--ink);text-shadow:0 2px 14px rgba(0,0,0,.4)}
+.ayah-no{color:var(--gold);font-family:var(--ar);white-space:nowrap}
+#avText{font-family:var(--ar);font-size:70px;line-height:1.85;color:var(--ink)}
+#avRepeat{display:inline-block;margin-top:22px;font-family:var(--ar);font-size:40px;color:var(--em-950);background:linear-gradient(90deg,var(--gold-d),var(--gold-l),var(--gold-d));border-radius:16px;padding:0 26px}
+.pv-bar{flex:none;height:150px;border-radius:24px;border:1.5px solid rgba(212,175,55,.38);background:linear-gradient(180deg,rgba(10,77,57,.72),rgba(3,38,28,.85));
+  padding:18px 36px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.pv-row{display:flex;justify-content:space-between;align-items:center;font-family:var(--ar);font-size:36px;color:var(--ink)}
+.pv-row b{color:var(--gold-l);font-weight:700}
+.pv-row .num{font-size:34px;color:var(--muted);direction:ltr}
+.pv-prog{height:12px;border-radius:6px;background:rgba(212,175,55,.18);overflow:hidden}
+.pv-fill{height:100%;width:0;background:linear-gradient(90deg,var(--gold-d),var(--gold-l));border-radius:6px;transition:width .5s linear}
+.pv-state{display:none;font-family:var(--ar);font-size:34px;color:var(--em-950);background:var(--gold-l);border-radius:12px;padding:0 18px}
+.paused .pv-state{display:inline-block}
+.pv-msg{font-family:var(--ar);font-size:56px;color:var(--muted)}
+
+/* ---------- gear / settings / overlay ---------- */
 #gear{position:absolute;left:14px;bottom:8px;width:34px;height:34px;opacity:.22;cursor:pointer;z-index:5;fill:var(--gold-l);transition:opacity .3s}
 #gear:hover{opacity:.9}
 #settings,#overlay{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(2,26,19,.86);backdrop-filter:blur(6px)}
 #settings.open,#overlay.open{display:flex}
-.panel{width:1100px;max-height:960px;overflow:auto;border-radius:28px;background:linear-gradient(180deg,var(--em-700),var(--em-900));border:2px solid var(--gold);padding:36px 48px;font-family:var(--en);font-size:24px;color:var(--ink)}
-.panel h2{margin:0 0 18px;font-family:var(--deco);color:var(--gold-l);font-size:34px;letter-spacing:3px;text-align:center}
-.panel table{width:100%;border-collapse:collapse;margin:10px 0 18px}
-.panel td,.panel th{padding:8px 10px;border-bottom:1px solid rgba(212,175,55,.2);text-align:center}
-.panel th{color:var(--gold);font-weight:600;font-size:20px;letter-spacing:1px}
-.panel .ar{font-family:var(--ar);font-size:28px}
-.btn{font-family:var(--en);font-size:22px;font-weight:600;border-radius:14px;border:1.5px solid var(--gold);background:rgba(3,38,28,.6);color:var(--gold-l);padding:10px 22px;cursor:pointer}
+.panel{width:1120px;max-height:980px;overflow:auto;border-radius:28px;background:linear-gradient(180deg,var(--em-700),var(--em-900));border:2px solid var(--gold);padding:32px 48px;font-family:var(--ar);font-size:30px;color:var(--ink);direction:rtl}
+.panel h2{margin:0 0 14px;color:var(--gold-l);font-size:46px;text-align:center}
+.panel table{width:100%;border-collapse:collapse;margin:8px 0 16px}
+.panel td,.panel th{padding:6px 10px;border-bottom:1px solid rgba(212,175,55,.2);text-align:center}
+.panel td .num{font-size:26px}
+.panel th{color:var(--gold);font-weight:700;font-size:26px}
+.btn{font-family:var(--ar);font-size:28px;font-weight:700;border-radius:14px;border:1.5px solid var(--gold);background:rgba(3,38,28,.6);color:var(--gold-l);padding:6px 22px;cursor:pointer}
 .btn:hover{background:var(--gold);color:var(--em-950)}
-.btn.sm{padding:2px 14px;font-size:22px;border-radius:10px}
+.btn.sm{padding:0 14px;font-size:28px;border-radius:10px;font-family:var(--num)}
 .btn.primary{background:linear-gradient(180deg,#f3dc92,#d4af37);color:var(--em-950);border-color:#fff3c4}
 .row{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;margin:10px 0}
-.panel select{font-size:22px;padding:6px 10px;border-radius:10px;background:var(--em-900);color:var(--ink);border:1px solid var(--gold-d)}
-.hint{color:var(--muted);font-size:18px;text-align:center;line-height:1.5}
+.panel select{font-family:var(--ar);font-size:26px;padding:4px 10px;border-radius:10px;background:var(--em-900);color:var(--ink);border:1px solid var(--gold-d)}
+.hint{color:var(--muted);font-size:22px;text-align:center;line-height:1.6}
+.hint code{font-family:var(--num);direction:ltr;unicode-bidi:embed;color:var(--gold-l)}
 .diff-bad{color:#ffb38a}
 #overlay .panel{text-align:center;width:980px}
-#overlay .bism{font-family:var(--quran);font-size:66px;color:var(--gold-l);direction:rtl;margin:0 0 6px}
-#overlay p{color:var(--muted);font-size:24px;line-height:1.5}
-#overlay .btn{font-size:30px;padding:18px 36px;margin:10px}
+#overlay .bism{font-family:var(--quran);font-size:70px;color:var(--gold-l);margin:0 0 6px}
+#overlay p{color:var(--muted);font-size:32px;line-height:1.5}
+#overlay .btn{font-size:38px;padding:14px 36px;margin:10px}
 </style>
 </head>
 <body>
-<div id="stage">
+<div id="stage" data-mode="dashboard">
   <div id="pattern"></div>
   <div id="shift">
     <header>
       <div class="date-block">
-        <div class="date-ar" id="gregAr">—</div>
-        <div class="date-en" id="gregEn">—</div>
+        <div class="date-main" id="hijriMain">—</div>
+        <div class="date-sub" id="hijriSub">—</div>
       </div>
       <div class="clock-wrap">
         <div id="clock">--:--<span class="sec">:--</span></div>
-        <div class="place"><b>عمّان، الأردن</b> &nbsp;·&nbsp; Amman, Jordan</div>
+        <div class="place">عمّان · الأردن</div>
       </div>
-      <div class="date-block right">
-        <div class="date-ar" id="hijriAr">—</div>
-        <div class="date-en" id="hijriEn">—</div>
+      <div class="date-block left">
+        <div class="date-main" id="gregMain">—</div>
+        <div class="date-sub" id="gregSub">—</div>
       </div>
     </header>
 
-    <main>
-      <div class="col">
-        <div class="card" id="nextCard">
-          <div id="nowBanner"></div>
-          <div class="card-title"><span class="ar">الصلاة القادمة</span><span>Next Prayer</span></div>
-          <div id="nextName"><span class="ar">—</span><span class="en">—</span></div>
-          <div id="countdown">--:--:--</div>
-        </div>
-        <div class="card" id="dhikrCard">
-          <div class="card-title"><span class="ar" id="dhikrTitleAr">ذِكر</span><span id="dhikrTitleEn">Remembrance</span></div>
-          <div id="dhikrBox"><div id="dhikrInner"><div id="dhikrAr"></div><div id="dhikrNote"></div></div></div>
-        </div>
-      </div>
-      <div class="card" id="verseCard">
-        <div class="card-title"><span class="ar">مِن كتاب الله</span><span>From the Holy Qur'an</span></div>
-        <div id="verseBox"><div id="verseInner">
-          <div id="verseAr"></div>
-          <div id="verseEn"></div>
-          <div id="verseRef"></div>
-        </div></div>
-      </div>
-    </main>
+    <div id="views">
+      <!-- ================= DASHBOARD ================= -->
+      <section class="view" id="dash">
+        <main>
+          <div class="col">
+            <div class="card" id="nextCard">
+              <div id="nowBanner"></div>
+              <div class="card-title">الصلاة القادمة</div>
+              <div id="nextName">—</div>
+              <div id="countdown">--:--:--</div>
+            </div>
+            <div class="card" id="dhikrCard">
+              <div class="card-title" id="dhikrTitle">ذِكر</div>
+              <div id="dhikrBox"><div id="dhikrInner"><div id="dhikrAr"></div><div id="dhikrNote"></div></div></div>
+            </div>
+          </div>
+          <div class="card" id="verseCard">
+            <div class="card-title">مِن كتاب الله</div>
+            <div id="verseBox"><div id="verseInner"><div id="verseAr"></div><div id="verseRef"></div></div></div>
+          </div>
+        </main>
+        <footer id="tiles"><div id="status"></div></footer>
+      </section>
 
-    <footer id="tiles"><div id="status"></div></footer>
+      <!-- ================= QURAN PLAYER ================= -->
+      <section class="view pv" id="quranView">
+        <div class="pv-head"><div class="pv-title" id="qvTitle">سورة</div><div class="pv-meta" id="qvMeta"></div><div class="pv-state">متوقّف مؤقتاً</div></div>
+        <div class="card pv-card">
+          <div class="pv-bism" id="qvBism">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+          <div class="pv-box" id="qvBox"><div class="pv-inner" id="qvInner"><div id="qvAyah"></div></div></div>
+        </div>
+        <div class="pv-bar">
+          <div class="pv-row"><span>القارئ: <b id="qvReciter"></b></span><span id="qvAyahNo"></span><span id="qvNext"></span></div>
+          <div class="pv-prog"><div class="pv-fill" id="qvFill"></div></div>
+          <div class="pv-row"><span class="num" id="qvTime">00:00 / 00:00</span><span class="pv-msg" id="qvMsg" style="font-size:30px"></span></div>
+        </div>
+      </section>
+
+      <!-- ================= ATHKAR PLAYER ================= -->
+      <section class="view pv" id="athkarView">
+        <div class="pv-head"><div class="pv-title" id="avTitle">الأذكار</div><div class="pv-meta" id="avMeta"></div><div class="pv-state">متوقّف مؤقتاً</div></div>
+        <div class="card pv-card">
+          <div class="pv-box" id="avBox"><div class="pv-inner" id="avInner"><div id="avText"></div><div id="avRepeat"></div></div></div>
+        </div>
+        <div class="pv-bar">
+          <div class="pv-row"><span id="avSource">من حصن المسلم</span><span id="avNext"></span></div>
+          <div class="pv-prog"><div class="pv-fill" id="avFill"></div></div>
+        </div>
+      </section>
+    </div>
   </div>
 
-  <svg id="gear" viewBox="0 0 24 24" aria-label="Settings"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+  <svg id="gear" viewBox="0 0 24 24" aria-label="الإعدادات"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
 
   <div id="settings"><div class="panel" id="settingsPanel"></div></div>
 
   <div id="overlay"><div class="panel">
     <div class="bism">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
-    <p>Amman prayer times (Jordan Ministry of Awqaf method) with Adhan audio.<br>Browsers need one tap before they are allowed to play sound.</p>
+    <p>مواقيت الصلاة في عمّان حسب وزارة الأوقاف الأردنية مع رفع الأذان.<br>يحتاج المتصفح إلى ضغطة واحدة للسماح بتشغيل الصوت.</p>
     <div>
-      <button class="btn primary" id="startBtn">▶ Start Display &amp; Enable Adhan Audio</button>
-      <button class="btn" id="testBtn">🔊 Test Adhan</button>
+      <button class="btn primary" id="startBtn">▶ ابدأ العرض وفعّل صوت الأذان</button>
+      <button class="btn" id="testBtn">🔊 تجربة الأذان</button>
     </div>
-    <p id="autoNote" style="font-size:20px"></p>
+    <p id="autoNote" style="font-size:26px"></p>
   </div></div>
 </div>
 
@@ -207,13 +260,19 @@ const ADHAN_SOURCES = [
   'https://www.islamcan.com/audio/adhan/azan1.mp3',
   'https://www.islamcan.com/audio/adhan/azan2.mp3'
 ];
+const RELAY = 'https://ntfy.sh/';  // pub/sub relay used by the phone remote (room id = secret topic)
 const KEYS = ['fajr','sunrise','dhuhr','asr','maghrib','isha'];
 const PRAYERS = ['fajr','dhuhr','asr','maghrib','isha'];
-const NAMES = {
-  fajr:['الفجر','Fajr'], sunrise:['الشروق','Sunrise'], dhuhr:['الظهر','Dhuhr'],
-  asr:['العصر','Asr'], maghrib:['المغرب','Maghrib'], isha:['العشاء','Isha']
-};
-const nameOf = (k, friday) => (k === 'dhuhr' && friday) ? ['الجمعة','Jumuʿah'] : NAMES[k];
+const NAMES = { fajr:'الفجر', sunrise:'الشروق', dhuhr:'الظهر', asr:'العصر', maghrib:'المغرب', isha:'العشاء' };
+const nameOf = (k, friday) => (k === 'dhuhr' && friday) ? 'الجمعة' : NAMES[k];
+
+/* Qur'an data: [name, ayah count, makki?] for all 114 surahs (from api.quran.com) */
+const SURAHS = [['الفاتحة',7,1],['البقرة',286,0],['آل عمران',200,0],['النساء',176,0],['المائدة',120,0],['الأنعام',165,1],['الأعراف',206,1],['الأنفال',75,0],['التوبة',129,0],['يونس',109,1],['هود',123,1],['يوسف',111,1],['الرعد',43,0],['إبراهيم',52,1],['الحجر',99,1],['النحل',128,1],['الإسراء',111,1],['الكهف',110,1],['مريم',98,1],['طه',135,1],['الأنبياء',112,1],['الحج',78,0],['المؤمنون',118,1],['النور',64,0],['الفرقان',77,1],['الشعراء',227,1],['النمل',93,1],['القصص',88,1],['العنكبوت',69,1],['الروم',60,1],['لقمان',34,1],['السجدة',30,1],['الأحزاب',73,0],['سبأ',54,1],['فاطر',45,1],['يس',83,1],['الصافات',182,1],['ص',88,1],['الزمر',75,1],['غافر',85,1],['فصلت',54,1],['الشورى',53,1],['الزخرف',89,1],['الدخان',59,1],['الجاثية',37,1],['الأحقاف',35,1],['محمد',38,0],['الفتح',29,0],['الحجرات',18,0],['ق',45,1],['الذاريات',60,1],['الطور',49,1],['النجم',62,1],['القمر',55,1],['الرحمن',78,0],['الواقعة',96,1],['الحديد',29,0],['المجادلة',22,0],['الحشر',24,0],['الممتحنة',13,0],['الصف',14,0],['الجمعة',11,0],['المنافقون',11,0],['التغابن',18,0],['الطلاق',12,0],['التحريم',12,0],['الملك',30,1],['القلم',52,1],['الحاقة',52,1],['المعارج',44,1],['نوح',28,1],['الجن',28,1],['المزمل',20,1],['المدثر',56,1],['القيامة',40,1],['الإنسان',31,0],['المرسلات',50,1],['النبأ',40,1],['النازعات',46,1],['عبس',42,1],['التكوير',29,1],['الانفطار',19,1],['المطففين',36,1],['الانشقاق',25,1],['البروج',22,1],['الطارق',17,1],['الأعلى',19,1],['الغاشية',26,1],['الفجر',30,1],['البلد',20,1],['الشمس',15,1],['الليل',21,1],['الضحى',11,1],['الشرح',8,1],['التين',8,1],['العلق',19,1],['القدر',5,1],['البينة',8,0],['الزلزلة',8,0],['العاديات',11,1],['القارعة',11,1],['التكاثر',8,1],['العصر',3,1],['الهمزة',9,1],['الفيل',5,1],['قريش',4,1],['الماعون',7,1],['الكوثر',3,1],['الكافرون',6,1],['النصر',3,0],['المسد',5,1],['الإخلاص',4,1],['الفلق',5,1],['الناس',6,1]];
+/* Quran.com reciters (recitation id → [name, style]); all have per-ayah timings */
+const RECITERS = {7:['مشاري راشد العفاسي','مرتّل'],3:['عبد الرحمن السديس','مرتّل'],10:['سعود الشريم','مرتّل'],97:['ياسر الدوسري','مرتّل'],
+  2:['عبد الباسط عبد الصمد','مرتّل'],1:['عبد الباسط عبد الصمد','مجوّد'],6:['محمود خليل الحصري','مرتّل'],12:['محمود خليل الحصري','معلّم'],
+  9:['محمد صديق المنشاوي','مرتّل'],168:['محمد صديق المنشاوي','ترديد للأطفال'],4:['أبو بكر الشاطري','مرتّل'],5:['هاني الرفاعي','مرتّل'],
+  161:['خليفة الطنيجي','مرتّل'],173:['مشاري راشد العفاسي','مرتّل (تسجيل ثانٍ)']};
 
 /* =====================================================================
    2. ASTRONOMICAL PRAYER-TIME ENGINE (offline)
@@ -224,7 +283,6 @@ const Engine = (() => {
   const asin = x => rtd(Math.asin(x)), acos = x => rtd(Math.acos(Math.max(-1, Math.min(1, x))));
   const atan2 = (y, x) => rtd(Math.atan2(y, x)), acot = x => rtd(Math.atan(1 / x));
   const fixA = a => a - 360 * Math.floor(a / 360), fixH = h => h - 24 * Math.floor(h / 24);
-
   function julian(y, m, d) {
     if (m <= 2) { y -= 1; m += 12; }
     const A = Math.floor(y / 100), B = 2 - A + Math.floor(A / 4);
@@ -239,7 +297,6 @@ const Engine = (() => {
     const RA = atan2(cos(e) * sin(L), cos(L)) / 15;
     return { decl: asin(sin(e) * sin(L)), eqt: q / 15 - fixH(RA) };
   }
-  /* Returns raw local times in fractional hours for a civil date. */
   function raw(y, m, d, p = CFG) {
     const jDate = julian(y, m, d) - p.lng / (15 * 24);
     const midDay = t => fixH(12 - sunPos(jDate + t).eqt);
@@ -248,36 +305,23 @@ const Engine = (() => {
       const T = acos((-sin(angle) - sin(decl) * sin(p.lat)) / (cos(decl) * cos(p.lat))) / 15;
       return midDay(t) + (ccw ? -T : T);
     };
-    const asrTime = (f, t) => {
-      const decl = sunPos(jDate + t).decl;
-      return angleTime(-acot(f + tan(Math.abs(p.lat - decl))), t);
-    };
+    const asrTime = (f, t) => { const decl = sunPos(jDate + t).decl; return angleTime(-acot(f + tan(Math.abs(p.lat - decl))), t); };
     const rise = 0.833 + 0.0347 * Math.sqrt(p.elevation || 0);
     let t = { fajr: 5, sunrise: 6, dhuhr: 12, asr: 13, sunset: 18, isha: 18 };
     for (let i = 0; i < 3; i++) {
       const P = k => t[k] / 24;
-      t = {
-        fajr: angleTime(p.fajrAngle, P('fajr'), true),
-        sunrise: angleTime(rise, P('sunrise'), true),
-        dhuhr: midDay(P('dhuhr')),
-        asr: asrTime(p.asrFactor, P('asr')),
-        sunset: angleTime(rise, P('sunset')),
-        isha: angleTime(p.ishaAngle, P('isha'))
-      };
+      t = { fajr: angleTime(p.fajrAngle, P('fajr'), true), sunrise: angleTime(rise, P('sunrise'), true),
+            dhuhr: midDay(P('dhuhr')), asr: asrTime(p.asrFactor, P('asr')),
+            sunset: angleTime(rise, P('sunset')), isha: angleTime(p.ishaAngle, P('isha')) };
     }
     const shift = p.tz - p.lng / 15;
     for (const k in t) t[k] += shift;
     return t;
   }
-  /* Minutes after local midnight, rounded like the Awqaf tables. */
   function times(y, m, d, p = CFG) {
-    const r = raw(y, m, d, p);
-    const toMin = h => Math.round(h * 60);
-    return {
-      fajr: toMin(r.fajr), sunrise: toMin(r.sunrise),
-      dhuhr: toMin(r.dhuhr) + p.dhuhrMin, asr: toMin(r.asr),
-      maghrib: toMin(r.sunset) + p.maghribMin, isha: toMin(r.isha)
-    };
+    const r = raw(y, m, d, p), toMin = h => Math.round(h * 60);
+    return { fajr: toMin(r.fajr), sunrise: toMin(r.sunrise), dhuhr: toMin(r.dhuhr) + p.dhuhrMin,
+             asr: toMin(r.asr), maghrib: toMin(r.sunset) + p.maghribMin, isha: toMin(r.isha) };
   }
   return { raw, times, julian };
 })();
@@ -294,44 +338,50 @@ function amman(ms = Date.now()) {
 }
 const addDays = (a, n) => amman(Date.UTC(a.y, a.m - 1, a.day + n, 12) - CFG.tz * 3600e3);
 const fmtMin = m => { m = ((m % 1440) + 1440) % 1440; return [Math.floor(m / 60), m % 60]; };
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const arDigits = s => String(s).replace(/\d/g, d => AR_DIGITS[d]);
 
 /* =====================================================================
    4. SETTINGS (localStorage + URL parameters)
    ===================================================================== */
 const LS = {
   get(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch { return def; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
-  del(k) { try { localStorage.removeItem(k); } catch {} }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 const DEFAULTS = { offsets: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
-                   source: 'engine', hijriAdj: 0, adhan: true, volume: 1, h12: false };
+                   source: 'engine', hijriAdj: 0, adhan: true, volume: 1, qvol: 1, h12: false, digits: 'en', reciter: 7, repeat: 'stop' };
 let S = Object.assign({}, DEFAULTS, LS.get('jid.settings', {}));
 S.offsets = Object.assign({}, DEFAULTS.offsets, S.offsets || {});
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const params = new URLSearchParams(location.search);
 let changed = false;
 for (const k of KEYS) if (params.has(k)) { const v = parseInt(params.get(k), 10); if (!isNaN(v)) { S.offsets[k] = clamp(v, -5, 5); changed = true; } }
-if (params.has('src') && ['engine','api'].includes(params.get('src'))) { S.source = params.get('src'); changed = true; }
+if (['engine','api'].includes(params.get('src'))) { S.source = params.get('src'); changed = true; }
 if (params.has('hijri')) { const v = parseInt(params.get('hijri'), 10); if (!isNaN(v)) { S.hijriAdj = clamp(v, -2, 2); changed = true; } }
 if (params.has('adhan')) { S.adhan = params.get('adhan') !== '0'; changed = true; }
 if (params.has('h12')) { S.h12 = params.get('h12') === '1'; changed = true; }
+if (['ar','en'].includes(params.get('digits'))) { S.digits = params.get('digits'); changed = true; }
 if (params.get('reset') === '1') { S = JSON.parse(JSON.stringify(DEFAULTS)); changed = true; }
 const saveSettings = () => LS.set('jid.settings', S);
 if (changed) saveSettings();
 const TV = params.get('tv') === '1';
+const ROOM = (params.get('room') || '').replace(/[^A-Za-z0-9_-]/g, '');
+const N = s => S.digits === 'ar' ? arDigits(s) : String(s);   // number formatting for the TV
 
 /* =====================================================================
    5. ALADHAN API SYNC (once a day, cached; engine fallback)
    ===================================================================== */
 const apiKey = iso => 'jid.api.' + iso;
-let apiStatus = 'not synced';
+let apiStatus = 'غير متزامن';
+async function getJSON(url, ms = 15000) {
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(to); }
+}
 async function syncApi(a) {
-  if (LS.get(apiKey(a.iso))) { apiStatus = 'API cached'; return true; }
+  if (LS.get(apiKey(a.iso))) { apiStatus = 'مزامنة محفوظة'; return true; }
   try {
-    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(API_URL(pad(a.day), pad(a.m), a.y), { signal: ctl.signal, cache: 'no-store' });
-    clearTimeout(to);
-    const j = await r.json();
+    const j = await getJSON(API_URL(pad(a.day), pad(a.m), a.y), 12000);
     if (j.code !== 200) throw new Error('bad response');
     const T = j.data.timings, toM = s => { const [h, m] = s.slice(0, 5).split(':').map(Number); return h * 60 + m; };
     const H = j.data.date.hijri;
@@ -339,11 +389,10 @@ async function syncApi(a) {
       times: { fajr: toM(T.Fajr), sunrise: toM(T.Sunrise), dhuhr: toM(T.Dhuhr), asr: toM(T.Asr), maghrib: toM(T.Maghrib), isha: toM(T.Isha) },
       hijri: { d: +H.day, m: H.month.number, y: +H.year }, fetched: Date.now()
     });
-    // prune caches older than 3 days
     try { Object.keys(localStorage).filter(k => k.startsWith('jid.api.') && k.slice(8) < addDays(a, -3).iso).forEach(k => localStorage.removeItem(k)); } catch {}
-    apiStatus = 'API synced ' + new Date().toISOString().slice(11, 16) + 'Z';
+    apiStatus = 'تمت المزامنة';
     return true;
-  } catch (e) { apiStatus = 'offline · engine'; return false; }
+  } catch (e) { apiStatus = 'دون اتصال'; return false; }
 }
 function dayData(a) {
   const eng = Engine.times(a.y, a.m, a.day);
@@ -351,30 +400,25 @@ function dayData(a) {
   const useApi = S.source === 'api' && api;
   const base = useApi ? api.times : eng;
   const final = {}; for (const k of KEYS) final[k] = base[k] + (S.offsets[k] || 0);
-  return { final, eng, api, source: useApi ? 'Aladhan API' : 'Awqaf engine' };
+  return { final, eng, api, source: useApi ? 'الخدمة الإلكترونية' : 'الحساب الفلكي' };
 }
 
 /* =====================================================================
    6. DATES (Gregorian + Hijri)
    ===================================================================== */
 const H_AR = ['محرّم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوّال','ذو القعدة','ذو الحجة'];
-const H_EN = ['Muharram','Safar','Rabiʿ al-Awwal','Rabiʿ al-Akhir','Jumada al-Ula','Jumada al-Akhirah','Rajab','Shaʿban','Ramadan','Shawwal','Dhu al-Qaʿdah','Dhu al-Hijjah'];
 const WD_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-const WD_EN = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const G_AR = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
-const G_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 function hijriOf(a) {
   const api = LS.get(apiKey(a.iso));
   if (api && api.hijri && !S.hijriAdj) return api.hijri;
   const b = addDays(a, S.hijriAdj || 0);
   try {
-    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' })
-      .formatToParts(b.d);
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(b.d);
     const g = t => +parts.find(p => p.type === t).value.replace(/\D/g, '');
     const r = { d: g('day'), m: g('month'), y: g('year') };
     if (r.d && r.m && r.y) return r;
   } catch {}
-  // Tabular (Kuwaiti) fallback
   const jd = Math.floor(Engine.julian(b.y, b.m, b.day) + 0.5);
   let l = jd - 1948440 + 10632; const n = Math.floor((l - 1) / 10631); l = l - 10631 * n + 354;
   const j = Math.floor((10985 - l) / 5316) * Math.floor(50 * l / 17719) + Math.floor(l / 5670) * Math.floor(43 * l / 15238);
@@ -384,150 +428,95 @@ function hijriOf(a) {
 }
 
 /* =====================================================================
-   7. CONTENT — Qur'an verses & adhkar
+   7. CONTENT — Qur'an verses & adhkar (Arabic only)
    ===================================================================== */
+// [text, surah, ayah(s), tag]
 const VERSES = [
-  ['ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ ۚ لَا تَأْخُذُهُۥ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُۥ مَا فِى ٱلسَّمَٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ۗ مَن ذَا ٱلَّذِى يَشْفَعُ عِندَهُۥٓ إِلَّا بِإِذْنِهِۦ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَىْءٍ مِّنْ عِلْمِهِۦٓ إِلَّا بِمَا شَآءَ ۚ وَسِعَ كُرْسِيُّهُ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ ۖ وَلَا يَـُٔودُهُۥ حِفْظُهُمَا ۚ وَهُوَ ٱلْعَلِىُّ ٱلْعَظِيمُ',
-   'Allah — there is no god but He, the Ever-Living, the Sustainer of all. Neither drowsiness nor sleep overtakes Him. To Him belongs all that is in the heavens and the earth. Who could intercede with Him except by His permission? He knows what is before them and what is behind them, and they grasp nothing of His knowledge except what He wills. His Throne extends over the heavens and the earth, and guarding them does not tire Him. He is the Most High, the Most Great.',
-   'البقرة', 'Al-Baqarah', '2:255 · Ayat al-Kursi'],
-  ['ءَامَنَ ٱلرَّسُولُ بِمَآ أُنزِلَ إِلَيْهِ مِن رَّبِّهِۦ وَٱلْمُؤْمِنُونَ ۚ كُلٌّ ءَامَنَ بِٱللَّهِ وَمَلَٰٓئِكَتِهِۦ وَكُتُبِهِۦ وَرُسُلِهِۦ لَا نُفَرِّقُ بَيْنَ أَحَدٍ مِّن رُّسُلِهِۦ ۚ وَقَالُوا۟ سَمِعْنَا وَأَطَعْنَا ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ ٱلْمَصِيرُ',
-   'The Messenger believes in what has been sent down to him from his Lord, and so do the believers. Each believes in Allah, His angels, His Books and His messengers: “We make no distinction between any of His messengers.” And they say: “We hear and we obey. Grant us Your forgiveness, our Lord; to You is the final return.”',
-   'البقرة', 'Al-Baqarah', '2:285'],
-  ['لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا ۚ لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا ٱكْتَسَبَتْ ۗ رَبَّنَا لَا تُؤَاخِذْنَآ إِن نَّسِينَآ أَوْ أَخْطَأْنَا ۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَآ إِصْرًا كَمَا حَمَلْتَهُۥ عَلَى ٱلَّذِينَ مِن قَبْلِنَا ۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِهِۦ ۖ وَٱعْفُ عَنَّا وَٱغْفِرْ لَنَا وَٱرْحَمْنَآ ۚ أَنتَ مَوْلَىٰنَا فَٱنصُرْنَا عَلَى ٱلْقَوْمِ ٱلْكَٰفِرِينَ',
-   'Allah does not burden any soul beyond its capacity. It gains what good it has earned and bears what evil it has earned. “Our Lord, do not take us to task if we forget or err. Our Lord, do not lay upon us a burden like the one You laid upon those before us. Our Lord, do not burden us with more than we can bear. Pardon us, forgive us, and have mercy on us. You are our Protector, so help us against those who deny the truth.”',
-   'البقرة', 'Al-Baqarah', '2:286'],
-  ['قُلْ هُوَ ٱللَّهُ أَحَدٌ ۝ ٱللَّهُ ٱلصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ',
-   'Say: “He is Allah, the One. Allah, the Eternal Refuge. He neither begets nor is born, and there is none comparable to Him.”',
-   'الإخلاص', 'Al-Ikhlas', '112:1–4'],
-  ['قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ ٱلنَّفَّٰثَٰتِ فِى ٱلْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ',
-   'Say: “I seek refuge with the Lord of the daybreak, from the evil of what He has created, from the evil of the night when it settles, from the evil of those who blow on knots, and from the evil of the envier when he envies.”',
-   'الفلق', 'Al-Falaq', '113:1–5'],
-  ['قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ ۝ مَلِكِ ٱلنَّاسِ ۝ إِلَٰهِ ٱلنَّاسِ ۝ مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ ۝ ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ ۝ مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ',
-   'Say: “I seek refuge with the Lord of mankind, the King of mankind, the God of mankind, from the evil of the retreating whisperer who whispers into the hearts of mankind — from among jinn and mankind.”',
-   'الناس', 'An-Nas', '114:1–6'],
-  ['بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ۝ ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ ۝ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ۝ مَٰلِكِ يَوْمِ ٱلدِّينِ ۝ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ۝ ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ ۝ صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ',
-   'In the name of Allah, the Most Compassionate, the Most Merciful. All praise is for Allah, Lord of all worlds, the Most Compassionate, the Most Merciful, Master of the Day of Judgement. You alone we worship and You alone we ask for help. Guide us along the straight path — the path of those You have blessed, not of those who earned anger, nor of those who went astray.',
-   'الفاتحة', 'Al-Fatihah', '1:1–7'],
-  ['قُلْ يَٰعِبَادِىَ ٱلَّذِينَ أَسْرَفُوا۟ عَلَىٰٓ أَنفُسِهِمْ لَا تَقْنَطُوا۟ مِن رَّحْمَةِ ٱللَّهِ ۚ إِنَّ ٱللَّهَ يَغْفِرُ ٱلذُّنُوبَ جَمِيعًا ۚ إِنَّهُۥ هُوَ ٱلْغَفُورُ ٱلرَّحِيمُ',
-   'Say: “O My servants who have wronged their own souls, do not despair of Allah’s mercy. Allah forgives all sins. He is truly the All-Forgiving, the Most Merciful.”',
-   'الزمر', 'Az-Zumar', '39:53'],
-  ['يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوا۟ ٱسْتَعِينُوا۟ بِٱلصَّبْرِ وَٱلصَّلَوٰةِ ۚ إِنَّ ٱللَّهَ مَعَ ٱلصَّٰبِرِينَ',
-   'O you who believe, seek help through patience and prayer. Allah is with those who are patient.',
-   'البقرة', 'Al-Baqarah', '2:153'],
-  ['فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ ٱلْعُسْرِ يُسْرًا',
-   'So surely with hardship comes ease. Surely with hardship comes ease.',
-   'الشرح', 'Ash-Sharh', '94:5–6'],
-  ['وَإِذَا سَأَلَكَ عِبَادِى عَنِّى فَإِنِّى قَرِيبٌ ۖ أُجِيبُ دَعْوَةَ ٱلدَّاعِ إِذَا دَعَانِ ۖ فَلْيَسْتَجِيبُوا۟ لِى وَلْيُؤْمِنُوا۟ بِى لَعَلَّهُمْ يَرْشُدُونَ',
-   'When My servants ask you about Me — I am truly near. I answer the call of the caller when he calls upon Me. So let them respond to Me and believe in Me, that they may be rightly guided.',
-   'البقرة', 'Al-Baqarah', '2:186'],
-  ['ٱلَّذِينَ ءَامَنُوا۟ وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ ٱللَّهِ ۗ أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ',
-   'Those who believe and whose hearts find peace in the remembrance of Allah — truly, it is in the remembrance of Allah that hearts find peace.',
-   'الرعد', 'Ar-Raʿd', '13:28'],
-  ['وَمَآ أَرْسَلْنَٰكَ إِلَّا رَحْمَةً لِّلْعَٰلَمِينَ',
-   'And We have not sent you except as a mercy to all the worlds.',
-   'الأنبياء', 'Al-Anbiya', '21:107'],
-  ['فَٱذْكُرُونِىٓ أَذْكُرْكُمْ وَٱشْكُرُوا۟ لِى وَلَا تَكْفُرُونِ',
-   'So remember Me, and I will remember you. Be grateful to Me and do not be ungrateful.',
-   'البقرة', 'Al-Baqarah', '2:152'],
-  ['وَلَا تَهِنُوا۟ وَلَا تَحْزَنُوا۟ وَأَنتُمُ ٱلْأَعْلَوْنَ إِن كُنتُم مُّؤْمِنِينَ',
-   'Do not lose heart and do not grieve, for you will have the upper hand if you are true believers.',
-   'آل عمران', 'Al ʿImran', '3:139'],
-  ['وَمِنْهُم مَّن يَقُولُ رَبَّنَآ ءَاتِنَا فِى ٱلدُّنْيَا حَسَنَةً وَفِى ٱلْءَاخِرَةِ حَسَنَةً وَقِنَا عَذَابَ ٱلنَّارِ',
-   'And among them are those who say: “Our Lord, give us good in this world and good in the Hereafter, and protect us from the torment of the Fire.”',
-   'البقرة', 'Al-Baqarah', '2:201'],
-  ['وَٱلَّذِينَ يَقُولُونَ رَبَّنَا هَبْ لَنَا مِنْ أَزْوَٰجِنَا وَذُرِّيَّٰتِنَا قُرَّةَ أَعْيُنٍ وَٱجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا',
-   'And those who pray: “Our Lord, grant us spouses and children who are the joy of our eyes, and make us leaders of the God-conscious.”',
-   'الفرقان', 'Al-Furqan', '25:74'],
-  ['وَٱخْفِضْ لَهُمَا جَنَاحَ ٱلذُّلِّ مِنَ ٱلرَّحْمَةِ وَقُل رَّبِّ ٱرْحَمْهُمَا كَمَا رَبَّيَانِى صَغِيرًا',
-   'And lower to them the wing of humility out of mercy, and say: “My Lord, have mercy on them as they raised me when I was small.”',
-   'الإسراء', 'Al-Isra', '17:24'],
-  ['وَلَنَبْلُوَنَّكُم بِشَىْءٍ مِّنَ ٱلْخَوْفِ وَٱلْجُوعِ وَنَقْصٍ مِّنَ ٱلْأَمْوَٰلِ وَٱلْأَنفُسِ وَٱلثَّمَرَٰتِ ۗ وَبَشِّرِ ٱلصَّٰبِرِينَ',
-   'We will certainly test you with some fear and hunger, and loss of wealth, lives and crops. But give good news to those who are patient.',
-   'البقرة', 'Al-Baqarah', '2:155'],
-  ['ٱلَّذِينَ إِذَآ أَصَٰبَتْهُم مُّصِيبَةٌ قَالُوٓا۟ إِنَّا لِلَّهِ وَإِنَّآ إِلَيْهِ رَٰجِعُونَ',
-   'Those who, when struck by a calamity, say: “Indeed we belong to Allah, and to Him we shall return.”',
-   'البقرة', 'Al-Baqarah', '2:156'],
-  ['رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً ۚ إِنَّكَ أَنتَ ٱلْوَهَّابُ',
-   '“Our Lord, do not let our hearts deviate after You have guided us, and grant us mercy from Yourself. You are truly the Bestower.”',
-   'آل عمران', 'Al ʿImran', '3:8'],
-  ['وَإِذْ تَأَذَّنَ رَبُّكُمْ لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ ۖ وَلَئِن كَفَرْتُمْ إِنَّ عَذَابِى لَشَدِيدٌ',
-   'And remember when your Lord proclaimed: “If you are grateful, I will surely give you more; but if you are ungrateful, My punishment is severe.”',
-   'إبراهيم', 'Ibrahim', '14:7'],
-  ['مَنْ عَمِلَ صَٰلِحًا مِّن ذَكَرٍ أَوْ أُنثَىٰ وَهُوَ مُؤْمِنٌ فَلَنُحْيِيَنَّهُۥ حَيَوٰةً طَيِّبَةً ۖ وَلَنَجْزِيَنَّهُمْ أَجْرَهُم بِأَحْسَنِ مَا كَانُوا۟ يَعْمَلُونَ',
-   'Whoever does good, male or female, while being a believer, We will surely grant them a good life, and We will reward them according to the best of what they used to do.',
-   'النحل', 'An-Nahl', '16:97'],
-  ['وَٱلَّذِينَ جَٰهَدُوا۟ فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا ۚ وَإِنَّ ٱللَّهَ لَمَعَ ٱلْمُحْسِنِينَ',
-   'As for those who strive for Our sake, We will surely guide them to Our ways. Allah is truly with those who do good.',
-   'العنكبوت', 'Al-ʿAnkabut', '29:69'],
-  ['إِنَّ ٱللَّهَ وَمَلَٰٓئِكَتَهُۥ يُصَلُّونَ عَلَى ٱلنَّبِىِّ ۚ يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوا۟ صَلُّوا۟ عَلَيْهِ وَسَلِّمُوا۟ تَسْلِيمًا',
-   'Allah and His angels send blessings upon the Prophet. O you who believe, send blessings upon him and greet him with abundant peace.',
-   'الأحزاب', 'Al-Ahzab', '33:56'],
-  ['وَٱصْبِرْ فَإِنَّ ٱللَّهَ لَا يُضِيعُ أَجْرَ ٱلْمُحْسِنِينَ',
-   'And be patient, for Allah never lets the reward of those who do good go to waste.',
-   'هود', 'Hud', '11:115'],
-  ['نَبِّئْ عِبَادِىٓ أَنِّىٓ أَنَا ٱلْغَفُورُ ٱلرَّحِيمُ',
-   'Tell My servants that I am truly the All-Forgiving, the Most Merciful.',
-   'الحجر', 'Al-Hijr', '15:49'],
-  ['يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوا۟ ٱصْبِرُوا۟ وَصَابِرُوا۟ وَرَابِطُوا۟ وَٱتَّقُوا۟ ٱللَّهَ لَعَلَّكُمْ تُفْلِحُونَ',
-   'O you who believe, be patient, outlast in patience, stand firm, and be mindful of Allah, so that you may succeed.',
-   'آل عمران', 'Al ʿImran', '3:200'],
-  ['وَقَالَ رَبُّكُمُ ٱدْعُونِىٓ أَسْتَجِبْ لَكُمْ ۚ إِنَّ ٱلَّذِينَ يَسْتَكْبِرُونَ عَنْ عِبَادَتِى سَيَدْخُلُونَ جَهَنَّمَ دَاخِرِينَ',
-   'Your Lord has said: “Call upon Me, and I will answer you. Those who are too proud to worship Me will enter Hell, humbled.”',
-   'غافر', 'Ghafir', '40:60']
+  ['ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ ۚ لَا تَأْخُذُهُۥ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُۥ مَا فِى ٱلسَّمَٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ۗ مَن ذَا ٱلَّذِى يَشْفَعُ عِندَهُۥٓ إِلَّا بِإِذْنِهِۦ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَىْءٍ مِّنْ عِلْمِهِۦٓ إِلَّا بِمَا شَآءَ ۚ وَسِعَ كُرْسِيُّهُ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ ۖ وَلَا يَـُٔودُهُۥ حِفْظُهُمَا ۚ وَهُوَ ٱلْعَلِىُّ ٱلْعَظِيمُ', 'البقرة', '255', 'آية الكرسي'],
+  ['ءَامَنَ ٱلرَّسُولُ بِمَآ أُنزِلَ إِلَيْهِ مِن رَّبِّهِۦ وَٱلْمُؤْمِنُونَ ۚ كُلٌّ ءَامَنَ بِٱللَّهِ وَمَلَٰٓئِكَتِهِۦ وَكُتُبِهِۦ وَرُسُلِهِۦ لَا نُفَرِّقُ بَيْنَ أَحَدٍ مِّن رُّسُلِهِۦ ۚ وَقَالُوا۟ سَمِعْنَا وَأَطَعْنَا ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ ٱلْمَصِيرُ', 'البقرة', '285', 'خواتيم البقرة'],
+  ['لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا ۚ لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا ٱكْتَسَبَتْ ۗ رَبَّنَا لَا تُؤَاخِذْنَآ إِن نَّسِينَآ أَوْ أَخْطَأْنَا ۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَآ إِصْرًا كَمَا حَمَلْتَهُۥ عَلَى ٱلَّذِينَ مِن قَبْلِنَا ۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِهِۦ ۖ وَٱعْفُ عَنَّا وَٱغْفِرْ لَنَا وَٱرْحَمْنَآ ۚ أَنتَ مَوْلَىٰنَا فَٱنصُرْنَا عَلَى ٱلْقَوْمِ ٱلْكَٰفِرِينَ', 'البقرة', '286', 'خواتيم البقرة'],
+  ['قُلْ هُوَ ٱللَّهُ أَحَدٌ ۝ ٱللَّهُ ٱلصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ', 'الإخلاص', '1–4'],
+  ['قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ ٱلنَّفَّٰثَٰتِ فِى ٱلْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ', 'الفلق', '1–5'],
+  ['قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ ۝ مَلِكِ ٱلنَّاسِ ۝ إِلَٰهِ ٱلنَّاسِ ۝ مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ ۝ ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ ۝ مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ', 'الناس', '1–6'],
+  ['بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ۝ ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ ۝ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ۝ مَٰلِكِ يَوْمِ ٱلدِّينِ ۝ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ۝ ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ ۝ صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ', 'الفاتحة', '1–7', 'أمّ الكتاب'],
+  ['قُلْ يَٰعِبَادِىَ ٱلَّذِينَ أَسْرَفُوا۟ عَلَىٰٓ أَنفُسِهِمْ لَا تَقْنَطُوا۟ مِن رَّحْمَةِ ٱللَّهِ ۚ إِنَّ ٱللَّهَ يَغْفِرُ ٱلذُّنُوبَ جَمِيعًا ۚ إِنَّهُۥ هُوَ ٱلْغَفُورُ ٱلرَّحِيمُ', 'الزمر', '53'],
+  ['يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوا۟ ٱسْتَعِينُوا۟ بِٱلصَّبْرِ وَٱلصَّلَوٰةِ ۚ إِنَّ ٱللَّهَ مَعَ ٱلصَّٰبِرِينَ', 'البقرة', '153'],
+  ['فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ ٱلْعُسْرِ يُسْرًا', 'الشرح', '5–6'],
+  ['وَإِذَا سَأَلَكَ عِبَادِى عَنِّى فَإِنِّى قَرِيبٌ ۖ أُجِيبُ دَعْوَةَ ٱلدَّاعِ إِذَا دَعَانِ ۖ فَلْيَسْتَجِيبُوا۟ لِى وَلْيُؤْمِنُوا۟ بِى لَعَلَّهُمْ يَرْشُدُونَ', 'البقرة', '186'],
+  ['ٱلَّذِينَ ءَامَنُوا۟ وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ ٱللَّهِ ۗ أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ', 'الرعد', '28'],
+  ['وَمَآ أَرْسَلْنَٰكَ إِلَّا رَحْمَةً لِّلْعَٰلَمِينَ', 'الأنبياء', '107'],
+  ['فَٱذْكُرُونِىٓ أَذْكُرْكُمْ وَٱشْكُرُوا۟ لِى وَلَا تَكْفُرُونِ', 'البقرة', '152'],
+  ['وَلَا تَهِنُوا۟ وَلَا تَحْزَنُوا۟ وَأَنتُمُ ٱلْأَعْلَوْنَ إِن كُنتُم مُّؤْمِنِينَ', 'آل عمران', '139'],
+  ['وَمِنْهُم مَّن يَقُولُ رَبَّنَآ ءَاتِنَا فِى ٱلدُّنْيَا حَسَنَةً وَفِى ٱلْءَاخِرَةِ حَسَنَةً وَقِنَا عَذَابَ ٱلنَّارِ', 'البقرة', '201'],
+  ['وَٱلَّذِينَ يَقُولُونَ رَبَّنَا هَبْ لَنَا مِنْ أَزْوَٰجِنَا وَذُرِّيَّٰتِنَا قُرَّةَ أَعْيُنٍ وَٱجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا', 'الفرقان', '74'],
+  ['وَٱخْفِضْ لَهُمَا جَنَاحَ ٱلذُّلِّ مِنَ ٱلرَّحْمَةِ وَقُل رَّبِّ ٱرْحَمْهُمَا كَمَا رَبَّيَانِى صَغِيرًا', 'الإسراء', '24'],
+  ['وَلَنَبْلُوَنَّكُم بِشَىْءٍ مِّنَ ٱلْخَوْفِ وَٱلْجُوعِ وَنَقْصٍ مِّنَ ٱلْأَمْوَٰلِ وَٱلْأَنفُسِ وَٱلثَّمَرَٰتِ ۗ وَبَشِّرِ ٱلصَّٰبِرِينَ', 'البقرة', '155'],
+  ['ٱلَّذِينَ إِذَآ أَصَٰبَتْهُم مُّصِيبَةٌ قَالُوٓا۟ إِنَّا لِلَّهِ وَإِنَّآ إِلَيْهِ رَٰجِعُونَ', 'البقرة', '156'],
+  ['رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً ۚ إِنَّكَ أَنتَ ٱلْوَهَّابُ', 'آل عمران', '8'],
+  ['وَإِذْ تَأَذَّنَ رَبُّكُمْ لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ ۖ وَلَئِن كَفَرْتُمْ إِنَّ عَذَابِى لَشَدِيدٌ', 'إبراهيم', '7'],
+  ['مَنْ عَمِلَ صَٰلِحًا مِّن ذَكَرٍ أَوْ أُنثَىٰ وَهُوَ مُؤْمِنٌ فَلَنُحْيِيَنَّهُۥ حَيَوٰةً طَيِّبَةً ۖ وَلَنَجْزِيَنَّهُمْ أَجْرَهُم بِأَحْسَنِ مَا كَانُوا۟ يَعْمَلُونَ', 'النحل', '97'],
+  ['وَٱلَّذِينَ جَٰهَدُوا۟ فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا ۚ وَإِنَّ ٱللَّهَ لَمَعَ ٱلْمُحْسِنِينَ', 'العنكبوت', '69'],
+  ['إِنَّ ٱللَّهَ وَمَلَٰٓئِكَتَهُۥ يُصَلُّونَ عَلَى ٱلنَّبِىِّ ۚ يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوا۟ صَلُّوا۟ عَلَيْهِ وَسَلِّمُوا۟ تَسْلِيمًا', 'الأحزاب', '56'],
+  ['وَٱصْبِرْ فَإِنَّ ٱللَّهَ لَا يُضِيعُ أَجْرَ ٱلْمُحْسِنِينَ', 'هود', '115'],
+  ['نَبِّئْ عِبَادِىٓ أَنِّىٓ أَنَا ٱلْغَفُورُ ٱلرَّحِيمُ', 'الحجر', '49'],
+  ['يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوا۟ ٱصْبِرُوا۟ وَصَابِرُوا۟ وَرَابِطُوا۟ وَٱتَّقُوا۟ ٱللَّهَ لَعَلَّكُمْ تُفْلِحُونَ', 'آل عمران', '200'],
+  ['وَقَالَ رَبُّكُمُ ٱدْعُونِىٓ أَسْتَجِبْ لَكُمْ ۚ إِنَّ ٱلَّذِينَ يَسْتَكْبِرُونَ عَنْ عِبَادَتِى سَيَدْخُلُونَ جَهَنَّمَ دَاخِرِينَ', 'غافر', '60']
 ];
 
-// [arabic, english note, repetitions]
+// [arabic, note (Arabic), repetitions]
 const ADHKAR = {
   morning: [
-    ['أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', 'We have entered the morning and all dominion belongs to Allah.', 1],
-    ['اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ', 'O Allah, by You we enter the morning and the evening, by You we live and die, and to You is the resurrection.', 1],
-    ['اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ', 'Sayyid al-Istighfar — the master supplication for forgiveness.', 1],
-    ['بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ', 'In the name of Allah, with whose name nothing on earth or in heaven can cause harm.', 3],
-    ['رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا', 'I am pleased with Allah as Lord, Islam as religion and Muhammad ﷺ as Prophet.', 3],
-    ['يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ', 'O Ever-Living, O Sustainer, by Your mercy I seek help: set right all my affairs.', 1],
-    ['حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ، عَلَيْهِ تَوَكَّلْتُ، وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ', 'Allah is sufficient for me; in Him I put my trust.', 7],
-    ['اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ', 'O Allah, grant me well-being in my body, my hearing and my sight.', 3],
-    ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'Glory be to Allah and praise be to Him.', 100],
-    ['اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا', 'O Allah, I ask You for beneficial knowledge, wholesome provision and accepted deeds.', 1]
+    ['أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', 'رواه مسلم', 1],
+    ['اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ', 'رواه الترمذي', 1],
+    ['اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ', 'سيّد الاستغفار', 1],
+    ['بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ', 'لم يضرّه شيء', 3],
+    ['رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا', 'كان حقاً على الله أن يُرضيه يوم القيامة', 3],
+    ['يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ', 'من أذكار الصباح', 1],
+    ['حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ، عَلَيْهِ تَوَكَّلْتُ، وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ', 'كفاه الله ما أهمّه', 7],
+    ['اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ', 'رواه أبو داود', 3],
+    ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'حُطّت خطاياه وإن كانت مثل زبد البحر', 100],
+    ['اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا', 'بعد صلاة الصبح', 1]
   ],
   evening: [
-    ['أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', 'We have entered the evening and all dominion belongs to Allah.', 1],
-    ['اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ', 'O Allah, by You we enter the evening and the morning, by You we live and die, and to You is the return.', 1],
-    ['أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ', 'I seek refuge in the perfect words of Allah from the evil of what He has created.', 3],
-    ['بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ', 'In the name of Allah, with whose name nothing on earth or in heaven can cause harm.', 3],
-    ['اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ', 'Sayyid al-Istighfar — the master supplication for forgiveness.', 1],
-    ['رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا', 'I am pleased with Allah as Lord, Islam as religion and Muhammad ﷺ as Prophet.', 3],
-    ['حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ، عَلَيْهِ تَوَكَّلْتُ، وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ', 'Allah is sufficient for me; in Him I put my trust.', 7],
-    ['اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ', 'O Allah, I ask You for pardon and well-being in this world and the Hereafter.', 1],
-    ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'Glory be to Allah and praise be to Him.', 100]
+    ['أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', 'رواه مسلم', 1],
+    ['اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ', 'رواه الترمذي', 1],
+    ['أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ', 'لم يضرّه شيء تلك الليلة', 3],
+    ['بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ', 'لم يضرّه شيء', 3],
+    ['اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ', 'سيّد الاستغفار', 1],
+    ['رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا', 'كان حقاً على الله أن يُرضيه يوم القيامة', 3],
+    ['حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ، عَلَيْهِ تَوَكَّلْتُ، وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ', 'كفاه الله ما أهمّه', 7],
+    ['اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ', 'رواه ابن ماجه', 1],
+    ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'حُطّت خطاياه وإن كانت مثل زبد البحر', 100]
   ],
   general: [
-    ['سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ', 'The most beloved words to Allah.', 33],
-    ['لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'There is no power and no strength except with Allah — a treasure of Paradise.', 0],
-    ['أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ', 'I seek the forgiveness of Allah the Almighty and turn to Him in repentance.', 100],
-    ['رَبِّ اغْفِرْ لِي وَلِوَالِدَيَّ', 'Family reminder · Make duʿa for your parents today, and call them if you can.', 0],
-    ['صِلُوا أَرْحَامَكُم', 'Family reminder · Keep the ties of kinship — check in on a relative today.', 0],
-    ['خَيْرُكُمْ خَيْرُكُمْ لِأَهْلِهِ', 'Family reminder · “The best of you are those who are best to their families.”', 0],
-    ['لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', 'None has the right to be worshipped but Allah alone.', 10],
-    ['اقْرَأْ صَفْحَةً مِنَ الْقُرْآنِ مَعَ أَهْلِك', 'Family reminder · Read one page of the Qur’an together today.', 0],
-    ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ', 'Two phrases light on the tongue, heavy on the Scale.', 0],
-    ['اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ', 'Send blessings upon the Prophet ﷺ.', 10]
+    ['سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ', 'أحبّ الكلام إلى الله', 0],
+    ['لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'كنزٌ من كنوز الجنة', 0],
+    ['أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ', 'أكثِر من الاستغفار', 100],
+    ['رَبِّ اغْفِرْ لِي وَلِوَالِدَيَّ', 'تذكير عائلي · ادعُ لوالديك واتصل بهما اليوم', 0],
+    ['صِلُوا أَرْحَامَكُم', 'تذكير عائلي · تفقّد أحد أقاربك اليوم', 0],
+    ['خَيْرُكُمْ خَيْرُكُمْ لِأَهْلِهِ', 'تذكير عائلي', 0],
+    ['لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', 'كانت له عدل عشر رقاب', 10],
+    ['اقْرَؤوا صَفْحَةً مِنَ الْقُرْآنِ مَعَ أَهْلِكُم', 'تذكير عائلي', 0],
+    ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ', 'خفيفتان على اللسان، ثقيلتان في الميزان', 0],
+    ['اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ', 'من صلّى عليّ صلاةً صلّى الله عليه بها عشراً', 10]
   ],
   night: [
-    ['بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا', 'Before sleep · In Your name, O Allah, I die and I live.', 1],
-    ['اللَّهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ', 'Before sleep · O Allah, protect me from Your punishment on the Day You resurrect Your servants.', 3],
-    ['سُبْحَانَ اللَّهِ ٣٣ · الْحَمْدُ لِلَّهِ ٣٣ · اللَّهُ أَكْبَرُ ٣٤', 'Before sleep · The tasbih of Fatimah (may Allah be pleased with her).', 0],
-    ['اقْرَأْ آيَةَ الْكُرْسِيِّ وَالْمُعَوِّذَاتِ قَبْلَ النَّوْمِ', 'Before sleep · Recite Ayat al-Kursi and the three Quls.', 0],
-    ['نَمْ عَلَى طَهَارَةٍ', 'Family reminder · Sleep in a state of wudu, and pray Witr before you sleep.', 0]
+    ['بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا', 'قبل النوم', 1],
+    ['اللَّهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ', 'قبل النوم', 3],
+    ['سُبْحَانَ اللَّهِ ٣٣ · الْحَمْدُ لِلَّهِ ٣٣ · اللَّهُ أَكْبَرُ ٣٤', 'تسبيح فاطمة رضي الله عنها قبل النوم', 0],
+    ['اقْرَأْ آيَةَ الْكُرْسِيِّ وَالْمُعَوِّذَاتِ قَبْلَ النَّوْمِ', 'قبل النوم', 0],
+    ['نَمْ عَلَى طَهَارَةٍ، وَأَوْتِرْ قَبْلَ أَنْ تَنَامَ', 'تذكير', 0]
   ],
   friday: [
-    ['اقْرَأْ سُورَةَ الْكَهْفِ', 'Jumuʿah · Read Surat al-Kahf today — a light for you between the two Fridays.', 0],
-    ['اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ', 'Jumuʿah · Send abundant blessings upon the Prophet ﷺ on Friday.', 0],
-    ['أَكْثِرُوا مِنَ الصَّلَاةِ عَلَى النَّبِيِّ ﷺ يَوْمَ الْجُمُعَةِ', 'Jumuʿah · Increase your salawat on the Prophet ﷺ today.', 0],
-    ['سَاعَةُ الْإِجَابَةِ: آخِرُ سَاعَةٍ بَعْدَ الْعَصْرِ', 'Jumuʿah · The hour of answered duʿa — seek it in the last hour before Maghrib.', 0],
-    ['الْغُسْلُ وَالطِّيبُ وَالتَّبْكِيرُ إِلَى الْجُمُعَةِ', 'Jumuʿah · Ghusl, perfume, and go early to the Friday prayer.', 0]
+    ['اقْرَأْ سُورَةَ الْكَهْفِ', 'أضاء له من النور ما بين الجمعتين', 0],
+    ['اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ', 'الصلاة الإبراهيمية', 0],
+    ['أَكْثِرُوا مِنَ الصَّلَاةِ عَلَى النَّبِيِّ ﷺ يَوْمَ الْجُمُعَةِ', 'فإنّ صلاتكم معروضة عليّ', 0],
+    ['سَاعَةُ الْإِجَابَةِ يَوْمَ الْجُمُعَةِ', 'فالتمسوها آخر ساعة بعد العصر', 0],
+    ['الْغُسْلُ وَالطِّيبُ وَالتَّبْكِيرُ إِلَى الْجُمُعَةِ', 'من سنن يوم الجمعة', 0]
   ]
 };
+const REP_AR = { 2: 'مرّتين', 3: 'ثلاثَ مرّات', 4: 'أربعَ مرّات', 7: 'سبعَ مرّات', 10: 'عشرَ مرّات', 100: 'مئةَ مرّة' };
+const repText = n => n > 1 ? (REP_AR[n] || `${N(n)} مرّة`) : '';
 
 /* =====================================================================
    8. AUDIO — Adhan stream with Web Audio chime fallback
@@ -537,13 +526,12 @@ const Audio_ = (() => {
   const ensureCtx = () => { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch {} return ctx; };
   function chime() {
     const c = ensureCtx(); if (!c) return;
-    const notes = [523.25, 659.25, 783.99, 698.46, 659.25, 587.33, 523.25]; // gentle melodic phrase
+    const notes = [523.25, 659.25, 783.99, 698.46, 659.25, 587.33, 523.25];
     let t = c.currentTime + 0.05;
     for (let rep = 0; rep < 3; rep++) {
       notes.forEach((f, i) => {
-        const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
-        o.type = 'sine'; o.frequency.value = f; o2.type = 'triangle'; o2.frequency.value = f * 2;
-        const g2 = c.createGain(); g2.gain.value = 0.15;
+        const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
+        o.type = 'sine'; o.frequency.value = f; o2.type = 'triangle'; o2.frequency.value = f * 2; g2.gain.value = 0.15;
         o.connect(g); o2.connect(g2); g2.connect(g); g.connect(c.destination);
         const st = t + i * 0.42, dur = i === notes.length - 1 ? 2.2 : 0.9;
         g.gain.setValueAtTime(0.0001, st);
@@ -568,20 +556,20 @@ const Audio_ = (() => {
     };
     tryNext();
   }
-  function stop() { playing = false; if (el) { try { el.pause(); el.src = ''; } catch {} el = null; } }
+  function stop() { playing = false; if (el) { el.onerror = null; try { el.pause(); } catch {} el = null; } }
   function unlock() {
     ensureCtx();
-    try { // play a silent buffer + muted element to satisfy autoplay policies
+    try {
       const c = ctx, b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0);
       const a = new Audio(ADHAN_SOURCES[0]); a.muted = true; a.play().then(() => a.pause()).catch(() => {});
     } catch {}
   }
   const autoplayAllowed = () => { const c = ensureCtx(); return !!c && c.state === 'running'; };
-  return { play, stop, chime, unlock, autoplayAllowed };
+  return { play, stop, chime, unlock, autoplayAllowed, isPlaying: () => playing };
 })();
 
 /* =====================================================================
-   9. RENDERING
+   9. RENDERING — dashboard
    ===================================================================== */
 const $ = id => document.getElementById(id);
 const stage = $('stage'), shift = $('shift');
@@ -598,68 +586,51 @@ function fit(box, inner, els, sizes, min = 0.45) {
 }
 const fmtHM = (min) => {
   let [h, m] = fmtMin(min);
-  if (S.h12) { const ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; return `${h}:${pad(m)}<small>${ap}</small>`; }
-  return `${pad(h)}:${pad(m)}`;
+  if (S.h12) { const ap = h < 12 ? 'ص' : 'م'; h = h % 12 || 12; return `${N(h + ':' + pad(m))}<small>${ap}</small>`; }
+  return N(`${pad(h)}:${pad(m)}`);
 };
+const fmtDur = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return N(h ? `${h}:${pad(m)}:${pad(x)}` : `${pad(m)}:${pad(x)}`); };
 
 let state = { iso: null, data: null, tomorrow: null, friday: false };
 function buildTiles() {
   const f = $('tiles'); f.querySelectorAll('.tile').forEach(t => t.remove());
   for (const k of KEYS) {
-    const [ar, en] = nameOf(k, state.friday);
     const d = document.createElement('div'); d.className = 'tile ' + k; d.id = 'tile-' + k;
-    d.innerHTML = `<div class="badge">NOW</div><div class="ar">${ar}</div><div class="en">${en}</div><div class="t">${fmtHM(state.data.final[k])}</div>`;
+    d.innerHTML = `<div class="badge">الآن</div><div class="ar">${nameOf(k, state.friday)}</div><div class="t">${fmtHM(state.data.final[k])}</div>`;
     f.insertBefore(d, $('status'));
   }
 }
 function renderDates(a) {
-  $('gregAr').textContent = `${WD_AR[a.wd]} ${a.day} ${G_AR[a.m - 1]} ${a.y}`;
-  $('gregEn').textContent = `${WD_EN[a.wd]}, ${a.day} ${G_EN[a.m - 1]} ${a.y}`;
+  $('gregMain').textContent = `${WD_AR[a.wd]} ${N(a.day)} ${G_AR[a.m - 1]}`;
+  $('gregSub').textContent = `${N(a.y)} م`;
   const h = hijriOf(a);
-  $('hijriAr').textContent = `${h.d} ${H_AR[h.m - 1]} ${h.y} هـ`;
-  $('hijriEn').textContent = `${h.d} ${H_EN[h.m - 1]} ${h.y} AH`;
+  $('hijriMain').textContent = `${N(h.d)} ${H_AR[h.m - 1]}`;
+  $('hijriSub').textContent = `${N(h.y)} هـ`;
 }
 function newDay(a) {
-  state.iso = a.iso;
-  state.friday = a.wd === 5;
-  state.data = dayData(a);
-  state.tomorrow = dayData(addDays(a, 1));
-  state.a = a;
-  renderDates(a);
-  buildTiles();
-  lastDhikr = -1;
+  state.iso = a.iso; state.friday = a.wd === 5; state.a = a;
+  state.data = dayData(a); state.tomorrow = dayData(addDays(a, 1));
+  renderDates(a); buildTiles(); lastDhikr = -1; lastNextKey = null;
 }
 
-/* ---- next prayer / countdown ---- */
 function nextPrayer(secs) {
   const F = state.data.final;
   for (const k of PRAYERS) if (F[k] * 60 > secs) return { k, at: F[k] * 60, tomorrow: false };
   return { k: 'fajr', at: 86400 + state.tomorrow.final.fajr * 60, tomorrow: true };
 }
-function currentKey(secs) {
-  const F = state.data.final; let cur = null;
-  for (const k of KEYS) if (F[k] * 60 <= secs) cur = k;
-  return cur;
-}
+function currentKey(secs) { const F = state.data.final; let cur = null; for (const k of KEYS) if (F[k] * 60 <= secs) cur = k; return cur; }
 let lastNextKey = null;
+function countdownText(left) { return N(`${pad(Math.floor(left / 3600))}:${pad(Math.floor(left % 3600 / 60))}:${pad(left % 60)}`); }
 function renderPrayer(secs) {
-  const nx = nextPrayer(secs);
-  const left = nx.at - secs;
-  const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
-  $('countdown').textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
-  const [ar, en] = nameOf(nx.k, nx.tomorrow ? false : state.friday);
-  if (lastNextKey !== nx.k + nx.tomorrow) {
-    $('nextName').innerHTML = `<span class="ar">${ar}</span><span class="en">${en}</span>`;
-    lastNextKey = nx.k + nx.tomorrow;
-  }
+  const nx = nextPrayer(secs), left = nx.at - secs;
+  $('countdown').textContent = countdownText(left);
+  if (lastNextKey !== nx.k + nx.tomorrow) { $('nextName').textContent = nameOf(nx.k, nx.tomorrow ? false : state.friday); lastNextKey = nx.k + nx.tomorrow; }
   $('nextCard').classList.toggle('soon', left <= 600);
-  // "It's time for ..." banner for 15 minutes after each prayer
   const F = state.data.final; let recent = null;
   for (const k of PRAYERS) if (secs >= F[k] * 60 && secs < F[k] * 60 + 900) recent = k;
-  const nc = $('nextCard');
-  if (recent) { const [ra, re] = nameOf(recent, state.friday); $('nowBanner').textContent = `حان الآن وقت صلاة ${ra} · It’s time for ${re}`; nc.classList.add('now'); }
-  else nc.classList.remove('now');
-  // tiles
+  if (recent) { $('nowBanner').textContent = `حان الآن وقت صلاة ${nameOf(recent, state.friday)}`; $('nextCard').classList.add('now'); }
+  else $('nextCard').classList.remove('now');
   const cur = currentKey(secs);
   for (const k of KEYS) {
     const t = $('tile-' + k); if (!t) continue;
@@ -668,9 +639,11 @@ function renderPrayer(secs) {
     t.classList.toggle('past', F[k] * 60 <= secs && k !== cur);
   }
   if (nx.tomorrow) $('tile-fajr').classList.add('next');
+  // mini "next prayer" line for the player views
+  const mini = `${nameOf(nx.k, nx.tomorrow ? false : state.friday)} بعد <span class="num">${countdownText(left)}</span>`;
+  $('qvNext').innerHTML = mini; $('avNext').innerHTML = mini;
 }
 
-/* ---- adhan trigger ---- */
 let played = LS.get('jid.played', {});
 function checkAdhan(secs) {
   const F = state.data.final;
@@ -678,12 +651,12 @@ function checkAdhan(secs) {
     const at = F[k] * 60, id = state.iso + ':' + k;
     if (secs >= at && secs < at + 90 && !played[id]) {
       played = { [id]: 1 }; LS.set('jid.played', played);
+      if (mode !== 'dashboard') setMode('dashboard');      // prayer time interrupts Qur'an / athkar
       if (S.adhan) Audio_.play();
     }
   }
 }
 
-/* ---- verses ---- */
 let lastVerse = -1;
 function renderVerse(force) {
   const idx = Math.floor(Date.now() / 45000) % VERSES.length;
@@ -691,33 +664,32 @@ function renderVerse(force) {
   const first = lastVerse === -1; lastVerse = idx;
   const box = $('verseBox');
   const swap = () => {
-    const [ar, en, sAr, sEn, ref] = VERSES[idx];
+    const [ar, sAr, ay, tag] = VERSES[idx];
     $('verseAr').textContent = ar;
-    $('verseEn').textContent = en;
-    $('verseRef').innerHTML = `<span class="ar">سورة ${sAr}</span> &nbsp;·&nbsp; ${sEn} ${ref}`;
-    fit(box, $('verseInner'), [$('verseAr'), $('verseEn'), $('verseRef')], [62, 30, 26], 0.4);
+    const label = /[–-]/.test(ay) ? 'الآيات' : 'الآية';
+    $('verseRef').innerHTML = `سورة ${sAr} · ${label} ${arDigits(ay)}${tag ? `<span class="tag">﴿${tag}﴾</span>` : ''}`;
+    fit(box, $('verseInner'), [$('verseAr'), $('verseRef')], [72, 38], 0.4);
     box.classList.remove('fade');
   };
   if (first) swap(); else { box.classList.add('fade'); setTimeout(swap, 1000); }
 }
 
-/* ---- adhkar ---- */
 let lastDhikr = -1, lastPool = '';
 function dhikrPool(secs, a) {
   const F = state.data.final, min = secs / 60;
-  let key, ar, en;
-  if (min >= F.fajr && min < F.dhuhr) { key = 'morning'; ar = 'أذكار الصباح'; en = 'Morning Adhkar'; }
-  else if (min >= F.asr && min < F.maghrib) { key = 'evening'; ar = 'أذكار المساء'; en = 'Evening Adhkar'; }
-  else if (min >= F.isha + 60 || min < F.fajr) { key = 'night'; ar = 'أذكار النوم'; en = 'Night Reminders'; }
-  else { key = 'general'; ar = 'ذِكر وتذكير'; en = 'Dhikr & Reminders'; }
+  let key, title;
+  if (min >= F.fajr && min < F.dhuhr) { key = 'morning'; title = 'أذكار الصباح'; }
+  else if (min >= F.asr && min < F.maghrib) { key = 'evening'; title = 'أذكار المساء'; }
+  else if (min >= F.isha + 60 || min < F.fajr) { key = 'night'; title = 'أذكار النوم'; }
+  else { key = 'general'; title = 'ذِكر وتذكير'; }
   let pool = ADHKAR[key];
-  const fridayVibe = a.wd === 5 || (a.wd === 4 && min >= F.maghrib); // Friday + Thursday night
+  const fridayVibe = a.wd === 5 || (a.wd === 4 && min >= F.maghrib);
   if (fridayVibe) {
-    const mixed = []; const fr = ADHKAR.friday;
-    for (let i = 0; i < Math.max(pool.length, fr.length); i++) { if (fr[i % fr.length]) mixed.push(fr[i % fr.length]); if (pool[i]) mixed.push(pool[i]); }
-    pool = mixed; if (key === 'general') { ar = 'تذكير يوم الجمعة'; en = 'Jumuʿah Reminders'; }
+    const mixed = [], fr = ADHKAR.friday;
+    for (let i = 0; i < Math.max(pool.length, fr.length); i++) { mixed.push(fr[i % fr.length]); if (pool[i]) mixed.push(pool[i]); }
+    pool = mixed; if (key === 'general') title = 'تذكير يوم الجمعة';
   }
-  return { key: key + fridayVibe, pool, ar, en };
+  return { key: key + fridayVibe, pool, title };
 }
 function renderDhikr(secs, a) {
   const P = dhikrPool(secs, a);
@@ -727,24 +699,240 @@ function renderDhikr(secs, a) {
   const box = $('dhikrBox');
   const swap = () => {
     const [ar, note, rep] = P.pool[idx];
-    $('dhikrTitleAr').textContent = P.ar; $('dhikrTitleEn').textContent = P.en;
+    $('dhikrTitle').textContent = P.title;
     $('dhikrAr').textContent = ar;
-    $('dhikrNote').innerHTML = note + (rep ? ` &nbsp;<span class="rep">× ${rep}</span>` : '');
-    fit(box, $('dhikrInner'), [$('dhikrAr'), $('dhikrNote')], [40, 23], 0.5);
+    $('dhikrNote').innerHTML = note + (rep > 1 ? ` · <span class="rep">${repText(rep)}</span>` : '');
+    fit(box, $('dhikrInner'), [$('dhikrAr'), $('dhikrNote')], [44, 30], 0.5);
     box.classList.remove('fade');
   };
   if (first) swap(); else { box.classList.add('fade'); setTimeout(swap, 900); }
 }
+function renderStatus() { $('status').textContent = `${state.data.source} · ${apiStatus}${ROOM ? (Relay.connected ? ' · الجهاز متصل' : ' · بانتظار الجهاز') : ''}`; }
 
-/* ---- status ---- */
-function renderStatus() {
-  $('status').textContent = `${state.data.source} · ${apiStatus}`;
+/* =====================================================================
+   10. MODES — dashboard / Qur'an player / athkar player
+   ===================================================================== */
+let mode = 'dashboard';
+function setMode(m) {
+  if (m === mode) return;
+  if (m !== 'quran') { Q.audio.pause(); }
+  if (m !== 'athkar') { clearTimeout(A.timer); A.audio.pause(); }
+  mode = m; stage.dataset.mode = m;
+  stage.classList.remove('paused');
+  if (m === 'dashboard') { lastVerse = -1; renderVerse(true); lastDhikr = -1; }
+  sendStatus();
+}
+
+/* ---------------- Qur'an player ---------------- */
+const Q = { audio: new Audio(), s: 0, r: 7, verses: [], times: [], cur: -1, token: 0, pendingSeek: 0 };
+Q.audio.preload = 'auto';
+function ayahHTML(i) { return `${Q.verses[i] || ''} <span class="ayah-no">﴿${arDigits(i + 1)}﴾</span>`; }
+function showAyah(i, instant) {
+  if (i === Q.cur && !instant) return;
+  Q.cur = i;
+  const box = $('qvBox');
+  const swap = () => {
+    $('qvAyah').innerHTML = ayahHTML(i);
+    fit(box, $('qvInner'), [$('qvAyah')], [96], 0.3);
+    $('qvAyahNo').innerHTML = `الآية ${N(i + 1)} من ${N(Q.verses.length)}`;
+    box.classList.remove('fade');
+  };
+  if (instant) swap(); else { box.classList.add('fade'); setTimeout(swap, 450); }
+}
+function qMessage(text) { $('qvAyah').innerHTML = `<span class="pv-msg">${text}</span>`; $('qvAyahNo').textContent = ''; }
+async function playQuran(s, r, a = 1) {
+  s = clamp(parseInt(s, 10) || 1, 1, 114); r = RECITERS[r] ? +r : (RECITERS[S.reciter] ? S.reciter : 7);
+  S.reciter = r; saveSettings();
+  Audio_.stop(); Q.audio.pause();
+  const token = ++Q.token;
+  Q.s = s; Q.r = r; Q.cur = -1; Q.verses = []; Q.times = [];
+  const [name, count, makki] = SURAHS[s - 1];
+  $('qvTitle').textContent = `سورة ${name}`;
+  $('qvMeta').textContent = `${makki ? 'مكّية' : 'مدنيّة'} · ${N(count)} آية`;
+  $('qvReciter').textContent = `${RECITERS[r][0]} · ${RECITERS[r][1]}`;
+  $('qvBism').style.visibility = (s === 1 || s === 9) ? 'hidden' : 'visible';
+  $('qvFill').style.width = '0'; $('qvTime').textContent = fmtDur(0) + ' / ' + fmtDur(0); $('qvMsg').textContent = '';
+  setMode('quran'); qMessage('جارٍ تحميل التلاوة…');
+  try {
+    const [tx, au] = await Promise.all([
+      getJSON(`https://api.quran.com/api/v4/quran/verses/uthmani?chapter_number=${s}`),
+      getJSON(`https://api.qurancdn.com/api/qdc/audio/reciters/${r}/audio_files?chapter=${s}&segments=true`)
+    ]);
+    if (token !== Q.token) return;
+    Q.verses = tx.verses.map(v => v.text_uthmani.trim());
+    const f = au.audio_files[0];
+    Q.times = (f.verse_timings || []).map(t => [t.timestamp_from, t.timestamp_to]);
+    Q.pendingSeek = (a > 1 && Q.times[a - 1]) ? Q.times[a - 1][0] / 1000 : 0;
+    Q.audio.src = f.audio_url; Q.audio.volume = S.qvol;
+    showAyah(Math.max(0, Math.min(a, Q.verses.length) - 1), true);
+    await Q.audio.play().catch(e => { if (e && e.name === 'NotAllowedError') { stage.classList.add('paused'); $('qvMsg').textContent = 'اضغط تشغيل من جهاز التحكم'; } });
+  } catch (e) {
+    if (token !== Q.token) return;
+    qMessage('تعذّر تحميل التلاوة، تحقّق من الاتصال بالإنترنت');
+    setTimeout(() => { if (token === Q.token && mode === 'quran' && !Q.verses.length) setMode('dashboard'); }, 8000);
+  }
+  sendStatus();
+}
+Q.audio.addEventListener('loadedmetadata', () => { if (Q.pendingSeek) { Q.audio.currentTime = Q.pendingSeek; Q.pendingSeek = 0; } });
+Q.audio.addEventListener('timeupdate', () => {
+  if (mode !== 'quran' || !Q.times.length) return;
+  const ms = Q.audio.currentTime * 1000;
+  let i = Q.times.findIndex(([f, t]) => ms >= f && ms < t);
+  if (i < 0) i = ms >= Q.times[Q.times.length - 1][1] ? Q.times.length - 1 : (Q.cur < 0 ? 0 : Q.cur);
+  if (i !== Q.cur) showAyah(i);
+  const d = Q.audio.duration || 0;
+  $('qvFill').style.width = d ? (100 * Q.audio.currentTime / d) + '%' : '0';
+  $('qvTime').textContent = `${fmtDur(Q.audio.currentTime)} / ${fmtDur(d)}`;
+});
+Q.audio.addEventListener('play', () => { stage.classList.remove('paused'); $('qvMsg').textContent = ''; });
+Q.audio.addEventListener('pause', () => { if (mode === 'quran' && !Q.audio.ended) stage.classList.add('paused'); });
+Q.audio.addEventListener('ended', () => {
+  if (mode !== 'quran') return;
+  if (S.repeat === 'one') { Q.audio.currentTime = 0; Q.audio.play(); }
+  else if (S.repeat === 'next' && Q.s < 114) playQuran(Q.s + 1, Q.r);
+  else setMode('dashboard');
+});
+Q.audio.addEventListener('error', () => { if (mode === 'quran' && Q.audio.src) { qMessage('تعذّر تشغيل الملف الصوتي'); } });
+function quranSeekAyah(d) {
+  if (!Q.times.length) return;
+  const i = clamp((Q.cur < 0 ? 0 : Q.cur) + d, 0, Q.times.length - 1);
+  Q.audio.currentTime = Q.times[i][0] / 1000 + 0.01; showAyah(i);
+}
+
+/* ---------------- Athkar player (Hisn al-Muslim, with local fallback) ---------------- */
+const A = { audio: new Audio(), items: [], i: 0, title: '', timer: null, paused: false, auto: true, withAudio: true, token: 0 };
+const cleanHisn = s => String(s).replace(/\(\(|\)\)/g, '').replace(/\s+/g, ' ').trim();
+async function playAthkar(c, title, local, opts = {}) {
+  Audio_.stop();
+  const token = ++A.token;
+  A.title = title || 'الأذكار'; A.items = []; A.i = 0; A.paused = false;
+  A.auto = opts.auto !== false; A.withAudio = opts.audio !== false;
+  $('avTitle').textContent = A.title; $('avMeta').textContent = ''; $('avRepeat').style.display = 'none';
+  $('avText').innerHTML = '<span class="pv-msg">جارٍ التحميل…</span>'; $('avFill').style.width = '0';
+  setMode('athkar');
+  try {
+    if (!c) throw new Error('local');
+    const j = await getJSON(`https://www.hisnmuslim.com/api/ar/${c}.json`);
+    if (token !== A.token) return;
+    A.items = Object.values(j)[0].map(x => ({ text: cleanHisn(x.ARABIC_TEXT), rep: +x.REPEAT || 1,
+      audio: (x.AUDIO || '').replace(/^http:/, 'https:') }));
+    $('avSource').textContent = 'من حصن المسلم';
+  } catch {
+    if (token !== A.token) return;
+    A.items = (ADHKAR[local] || ADHKAR.general).map(([text, note, rep]) => ({ text, note, rep: rep || 1, audio: '' }));
+    $('avSource').textContent = note0(local);
+  }
+  showItem(0);
+  sendStatus();
+}
+const note0 = k => ({ morning: 'أذكار الصباح', evening: 'أذكار المساء', night: 'أذكار النوم' }[k] || 'أذكار');
+function showItem(i) {
+  clearTimeout(A.timer); A.audio.pause();
+  if (i >= A.items.length) { setMode('dashboard'); return; }
+  A.i = Math.max(0, i);
+  const it = A.items[A.i], box = $('avBox');
+  box.classList.add('fade');
+  setTimeout(() => {
+    $('avText').textContent = it.text;
+    const rp = $('avRepeat'); const rt = repText(it.rep);
+    rp.style.display = rt ? 'inline-block' : 'none'; rp.textContent = rt ? `يُقال ${rt}` : '';
+    $('avMeta').textContent = `${N(A.i + 1)} من ${N(A.items.length)}`;
+    $('avFill').style.width = (100 * (A.i + 1) / A.items.length) + '%';
+    fit(box, $('avInner'), [$('avText'), $('avRepeat')], [70, 40], 0.35);
+    box.classList.remove('fade');
+  }, 450);
+  if (A.paused) return;
+  if (A.withAudio && it.audio) {
+    A.audio.src = it.audio; A.audio.volume = S.qvol;
+    A.audio.play().catch(() => scheduleNext(it));
+  } else scheduleNext(it);
+}
+function scheduleNext(it) {
+  clearTimeout(A.timer);
+  if (!A.auto || A.paused || mode !== 'athkar') return;
+  const secs = clamp(it.text.length * 0.09, 10, 60);
+  A.timer = setTimeout(() => showItem(A.i + 1), secs * 1000);
+}
+A.audio.addEventListener('ended', () => { if (mode === 'athkar' && A.auto && !A.paused) A.timer = setTimeout(() => showItem(A.i + 1), 2500); });
+A.audio.addEventListener('error', () => { if (mode === 'athkar' && A.audio.getAttribute('src')) scheduleNext(A.items[A.i] || { text: '' }); });
+
+/* ---------------- shared transport controls ---------------- */
+function togglePlay(want) {
+  if (mode === 'quran') {
+    const play = want == null ? Q.audio.paused : want;
+    if (play) Q.audio.play().catch(() => {}); else Q.audio.pause();
+  } else if (mode === 'athkar') {
+    A.paused = want == null ? !A.paused : !want;
+    stage.classList.toggle('paused', A.paused);
+    if (A.paused) { clearTimeout(A.timer); A.audio.pause(); }
+    else if (A.audio.getAttribute('src') && !A.audio.ended && A.withAudio) A.audio.play().catch(() => scheduleNext(A.items[A.i]));
+    else scheduleNext(A.items[A.i]);
+  }
+}
+function step(d) {
+  if (mode === 'quran') { const s = Q.s + d; if (s >= 1 && s <= 114) playQuran(s, Q.r); }
+  else if (mode === 'athkar') showItem(clamp(A.i + d, 0, A.items.length - 1));
 }
 
 /* =====================================================================
-   10. MAIN LOOP
+   11. PHONE REMOTE — relay over ntfy.sh (room id = secret topic)
    ===================================================================== */
-let lastSecsKey = '';
+const Relay = { connected: false, es: null };
+let statusTimer = null, lastAck = null;
+function publish(obj) {
+  if (!ROOM) return;
+  fetch(RELAY + ROOM, { method: 'POST', body: JSON.stringify(obj), headers: { 'Cache': 'no' } }).catch(() => {});
+}
+function snapshot() {
+  const o = { t: 'status', mode, vol: S.qvol, digits: S.digits, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck };
+  if (mode === 'quran') Object.assign(o, { s: Q.s, r: Q.r, ayah: Q.cur + 1, total: Q.verses.length, playing: !Q.audio.paused,
+    pos: Math.round(Q.audio.currentTime || 0), dur: Math.round(Q.audio.duration || 0) });
+  if (mode === 'athkar') Object.assign(o, { title: A.title, item: A.i + 1, items: A.items.length, playing: !A.paused });
+  if (mode === 'dashboard') { const a = amman(); const nx = nextPrayer(a.h * 3600 + a.mi * 60 + a.s); o.next = nameOf(nx.k, !nx.tomorrow && state.friday); o.left = nx.at - (a.h * 3600 + a.mi * 60 + a.s); }
+  return o;
+}
+function sendStatus() { if (!ROOM) return; clearTimeout(statusTimer); statusTimer = setTimeout(() => { publish(snapshot()); lastAck = null; }, 400); }
+function handleCommand(m) {
+  if (!m || m.t !== 'cmd' || m.to === 'pc') return;
+  lastAck = m.id || null;
+  switch (m.cmd) {
+    case 'ping': break;
+    case 'quran': if (m.repeat) S.repeat = m.repeat; playQuran(m.s, m.r, m.a || 1); return;
+    case 'athkar': playAthkar(m.c, m.title, m.local, m); return;
+    case 'toggle': togglePlay(); break;
+    case 'play': togglePlay(true); break;
+    case 'pause': togglePlay(false); break;
+    case 'next': step(1); if (mode === 'quran') return; break;
+    case 'prev': step(-1); if (mode === 'quran') return; break;
+    case 'ayah': quranSeekAyah(+m.d || 1); break;
+    case 'stop': setMode('dashboard'); Audio_.stop(); break;
+    case 'vol': S.qvol = clamp(+m.v, 0, 1); Q.audio.volume = A.audio.volume = S.qvol; S.volume = S.qvol; saveSettings(); break;
+    case 'adhanTest': setMode('dashboard'); Audio_.unlock(); Audio_.play(); break;
+    case 'adhanStop': Audio_.stop(); break;
+    case 'set':
+      if (['ar','en'].includes(m.digits)) S.digits = m.digits;
+      if (typeof m.adhan === 'boolean') S.adhan = m.adhan;
+      if (['stop','one','next'].includes(m.repeat)) S.repeat = m.repeat;
+      saveSettings(); state.iso = null; break;
+    case 'reload': setTimeout(() => location.reload(), 800); break;
+  }
+  sendStatus();
+}
+function connectRelay() {
+  if (!ROOM || !window.EventSource) return;
+  try { Relay.es && Relay.es.close(); } catch {}
+  const es = new EventSource(RELAY + ROOM + '/sse');
+  Relay.es = es;
+  es.onopen = () => { Relay.connected = true; renderStatus(); };
+  es.onerror = () => { Relay.connected = false; renderStatus(); };  // EventSource reconnects by itself
+  es.onmessage = e => {
+    try { const ev = JSON.parse(e.data); if (ev.event === 'message') handleCommand(JSON.parse(ev.message)); } catch {}
+  };
+}
+
+/* =====================================================================
+   12. MAIN LOOP
+   ===================================================================== */
 function tick() {
   const a = amman();
   if (a.iso !== state.iso) {
@@ -753,16 +941,14 @@ function tick() {
   }
   const secs = a.h * 3600 + a.mi * 60 + a.s;
   let hh = a.h, suffix = '';
-  if (S.h12) { suffix = a.h < 12 ? ' AM' : ' PM'; hh = a.h % 12 || 12; }
-  $('clock').innerHTML = `${pad(hh)}:${pad(a.mi)}<span class="sec">:${pad(a.s)}${suffix}</span>`;
+  if (S.h12) { suffix = a.h < 12 ? ' ص' : ' م'; hh = a.h % 12 || 12; }
+  $('clock').innerHTML = `${N(pad(hh) + ':' + pad(a.mi))}<span class="sec">${N(':' + pad(a.s))}${suffix}</span>`;
   renderPrayer(secs);
   checkAdhan(secs);
-  renderVerse();
-  renderDhikr(secs, a);
-  // retry API every 30 minutes if not cached yet
+  if (mode === 'dashboard') { renderVerse(); renderDhikr(secs, a); }
   if (a.s === 0 && a.mi % 30 === 0 && !LS.get(apiKey(a.iso))) syncApi(a).then(ok => { if (ok) { state.data = dayData(a); buildTiles(); } renderStatus(); });
-  // TV mode: refresh page daily at 02:30 to keep a long-running receiver healthy
-  if (TV && a.h === 2 && a.mi === 30 && a.s === 0 && navigator.onLine) setTimeout(() => location.reload(), 1500);
+  // TV mode: refresh daily at 02:30 to keep a long-running receiver healthy (never mid-recitation)
+  if (TV && a.h === 2 && a.mi === 30 && a.s === 0 && navigator.onLine && mode === 'dashboard') setTimeout(() => location.reload(), 1500);
   if (a.s === 0) renderStatus();
 }
 function loop() { tick(); setTimeout(loop, 1000 - (Date.now() % 1000) + 5); }
@@ -774,73 +960,82 @@ setInterval(() => { shiftIdx = (shiftIdx + 1) % SHIFTS.length; const [x, y] = SH
   shift.style.transform = `translate(${x}px,${y}px)`; $('pattern').style.transform = `translate(${-x * 2}px,${-y * 2}px)`; }, 10 * 60 * 1000);
 
 /* =====================================================================
-   11. SETTINGS PANEL
+   13. SETTINGS PANEL (PC only — the TV has no pointer)
    ===================================================================== */
 function renderSettings() {
   const d = state.data; const rows = KEYS.map(k => {
-    const e = d.eng[k], api = d.api ? d.api.times[k] : null;
-    const diff = api == null ? '' : (e - api);
-    return `<tr><td class="ar">${NAMES[k][0]}</td><td>${NAMES[k][1]}</td>
-      <td>${fmtHM(e)}</td><td>${api == null ? '—' : fmtHM(api)}${diff !== '' && diff !== 0 ? ` <span class="${Math.abs(diff) > 2 ? 'diff-bad' : ''}" style="font-size:17px">(${diff > 0 ? '+' : ''}${diff})</span>` : ''}</td>
-      <td><button class="btn sm" data-k="${k}" data-d="-1">−</button> <b style="display:inline-block;width:46px">${S.offsets[k] > 0 ? '+' : ''}${S.offsets[k]}</b> <button class="btn sm" data-k="${k}" data-d="1">+</button></td>
-      <td><b>${fmtHM(d.final[k])}</b></td></tr>`; }).join('');
+    const e = d.eng[k], api = d.api ? d.api.times[k] : null, diff = api == null ? 0 : (e - api);
+    return `<tr><td>${NAMES[k]}</td><td class="num">${fmtHM(e)}</td>
+      <td class="num">${api == null ? '—' : fmtHM(api)}${diff ? ` <span class="${Math.abs(diff) > 2 ? 'diff-bad' : ''}" style="font-size:20px">(${diff > 0 ? '+' : ''}${diff})</span>` : ''}</td>
+      <td><button class="btn sm" data-k="${k}" data-d="1">+</button> <b class="num" style="display:inline-block;width:46px">${S.offsets[k] > 0 ? '+' : ''}${S.offsets[k]}</b> <button class="btn sm" data-k="${k}" data-d="-1">−</button></td>
+      <td class="num"><b>${fmtHM(d.final[k])}</b></td></tr>`; }).join('');
   $('settingsPanel').innerHTML = `
-    <h2>Settings · الإعدادات</h2>
-    <table><tr><th></th><th>Prayer</th><th>Awqaf engine</th><th>Aladhan API</th><th>Offset (min)</th><th>Shown</th></tr>${rows}</table>
-    <div class="row">Time source:
-      <select id="srcSel"><option value="engine">Awqaf engine (elevation-corrected, offline)</option><option value="api">Aladhan API (method 23, cached)</option></select>
-      Hijri adj: <button class="btn sm" id="hm">−</button><b>${S.hijriAdj}</b><button class="btn sm" id="hp">+</button>
+    <h2>الإعدادات</h2>
+    <table><tr><th>الصلاة</th><th>الحساب الفلكي</th><th>الخدمة الإلكترونية</th><th>تعديل (دقيقة)</th><th>المعروض</th></tr>${rows}</table>
+    <div class="row">مصدر المواقيت:
+      <select id="srcSel"><option value="engine">الحساب الفلكي (يراعي الارتفاع، يعمل دون إنترنت)</option><option value="api">الخدمة الإلكترونية (Aladhan)</option></select>
+      تعديل الهجري: <button class="btn sm" id="hp">+</button><b class="num">${S.hijriAdj}</b><button class="btn sm" id="hm">−</button>
     </div>
     <div class="row">
-      <label><input type="checkbox" id="adhanChk" ${S.adhan ? 'checked' : ''}> Adhan audio</label>
-      <label><input type="checkbox" id="h12Chk" ${S.h12 ? 'checked' : ''}> 12-hour clock</label>
-      <button class="btn" id="sTest">🔊 Test Adhan</button><button class="btn" id="sStop">■ Stop</button>
-      <button class="btn" id="sReset">Reset</button><button class="btn primary" id="sClose">Done</button>
+      <label><input type="checkbox" id="adhanChk" ${S.adhan ? 'checked' : ''}> صوت الأذان</label>
+      <label><input type="checkbox" id="h12Chk" ${S.h12 ? 'checked' : ''}> نظام ١٢ ساعة</label>
+      <label><input type="checkbox" id="digChk" ${S.digits === 'ar' ? 'checked' : ''}> أرقام عربية ١٢٣</label>
     </div>
-    <p class="hint">URL parameters also work, e.g. <b>?fajr=0&amp;maghrib=1&amp;isha=-1</b>, <b>?src=api</b>, <b>?hijri=-1</b>, <b>?h12=1</b>, <b>?adhan=0</b>, <b>?tv=1</b> (skip start screen).<br>
-    Engine: Fajr ${CFG.fajrAngle}°, Isha ${CFG.ishaAngle}°, Shafiʿi Asr, Dhuhr +${CFG.dhuhrMin} min, Maghrib +${CFG.maghribMin} min, elevation ${CFG.elevation} m, UTC+3.</p>`;
+    <div class="row">
+      <button class="btn" id="sTest">🔊 تجربة الأذان</button><button class="btn" id="sStop">■ إيقاف</button>
+      <button class="btn" id="sReset">استعادة الافتراضي</button><button class="btn primary" id="sClose">تم</button>
+    </div>
+    <p class="hint">يمكن أيضاً استخدام معاملات الرابط مثل <code>?fajr=0&amp;maghrib=1&amp;isha=-1</code> و <code>?src=api</code> و <code>?hijri=-1</code> و <code>?digits=ar</code> و <code>?adhan=0</code><br>
+    الفجر ${arDigits(CFG.fajrAngle)}° · العشاء ${arDigits(CFG.ishaAngle)}° · العصر شافعي · الظهر +${arDigits(CFG.dhuhrMin)} د · المغرب +${arDigits(CFG.maghribMin)} د · الارتفاع ${arDigits(CFG.elevation)} م</p>`;
   $('srcSel').value = S.source;
-  $('settingsPanel').querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-    const k = b.dataset.k; S.offsets[k] = clamp(S.offsets[k] + +b.dataset.d, -5, 5); applySettings(); });
+  $('settingsPanel').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; S.offsets[k] = clamp(S.offsets[k] + +b.dataset.d, -5, 5); applySettings(); });
   $('srcSel').onchange = e => { S.source = e.target.value; applySettings(); };
   $('hm').onclick = () => { S.hijriAdj = clamp(S.hijriAdj - 1, -2, 2); applySettings(); };
   $('hp').onclick = () => { S.hijriAdj = clamp(S.hijriAdj + 1, -2, 2); applySettings(); };
   $('adhanChk').onchange = e => { S.adhan = e.target.checked; saveSettings(); };
   $('h12Chk').onchange = e => { S.h12 = e.target.checked; applySettings(); };
+  $('digChk').onchange = e => { S.digits = e.target.checked ? 'ar' : 'en'; applySettings(); };
   $('sTest').onclick = () => { Audio_.unlock(); Audio_.play(); };
   $('sStop').onclick = () => Audio_.stop();
   $('sReset').onclick = () => { S = JSON.parse(JSON.stringify(DEFAULTS)); applySettings(); };
   $('sClose').onclick = () => $('settings').classList.remove('open');
 }
-function applySettings() { saveSettings(); const a = amman(); state.iso = null; newDay(a); renderStatus(); renderSettings(); }
+function applySettings() { saveSettings(); state.iso = null; tick(); renderStatus(); renderSettings(); }
 $('gear').onclick = () => { renderSettings(); $('settings').classList.add('open'); };
 $('settings').onclick = e => { if (e.target.id === 'settings') $('settings').classList.remove('open'); };
-addEventListener('keydown', e => { if (e.key === 'Escape') { $('settings').classList.remove('open'); Audio_.stop(); } });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { $('settings').classList.remove('open'); Audio_.stop(); setMode('dashboard'); }
+  if (e.key === ' ') togglePlay();
+  if (e.key === 'ArrowLeft') step(1);
+  if (e.key === 'ArrowRight') step(-1);
+});
 
 /* =====================================================================
-   12. START OVERLAY / AUTOPLAY UNLOCK
+   14. START OVERLAY / AUTOPLAY UNLOCK
    ===================================================================== */
-function start() { Audio_.unlock(); $('overlay').classList.remove('open'); LS.set('jid.started', Date.now()); }
+function start() { Audio_.unlock(); $('overlay').classList.remove('open'); }
 $('startBtn').onclick = start;
 $('testBtn').onclick = () => { Audio_.unlock(); Audio_.play(); };
 
 loop();
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastVerse = -1; renderVerse(true); lastDhikr = -1; renderDhikr(0, amman()); });
-// refit after fonts settle (dhikr refit uses real seconds)
-setTimeout(() => { const a = amman(); lastDhikr = -1; renderDhikr(a.h * 3600 + a.mi * 60 + a.s, a); }, 2500);
+connectRelay();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastVerse = -1; renderVerse(true); lastDhikr = -1; const a = amman(); renderDhikr(a.h * 3600 + a.mi * 60 + a.s, a); });
 
-if (TV || Audio_.autoplayAllowed()) {
-  start(); // Chromecast / kiosk: no user gesture available
-} else {
+if (TV || Audio_.autoplayAllowed()) start();
+else {
   $('overlay').classList.add('open');
   let n = 30;
-  const t = setInterval(() => { n--; $('autoNote').textContent = `The display starts by itself in ${n}s (audio may stay muted until you tap).`;
+  const t = setInterval(() => { n--; $('autoNote').textContent = `يبدأ العرض تلقائياً بعد ${arDigits(n)} ثانية`;
     if (n <= 0 || !$('overlay').classList.contains('open')) { clearInterval(t); if ($('overlay').classList.contains('open')) start(); } }, 1000);
 }
+// a command handed over by the PC watcher when it had to (re)open the display: ?do=<base64url JSON>
+if (params.get('do')) {
+  try { const cmd = JSON.parse(decodeURIComponent(escape(atob(params.get('do').replace(/-/g, '+').replace(/_/g, '/'))))); setTimeout(() => handleCommand(Object.assign({ t: 'cmd' }, cmd)), 1500); } catch {}
+}
 if (params.get('test') === '1') setTimeout(() => Audio_.play(), 1500);
+sendStatus();   // announce "display is up" to any open remote
 
-// expose for testing
-window.JID = { Engine, CFG, dayData, amman, addDays, hijriOf, syncApi, Audio: Audio_ };
+window.JID = { Engine, CFG, dayData, amman, addDays, hijriOf, syncApi, Audio: Audio_, handleCommand, playQuran, playAthkar, setMode };
 })();
 </script>
 </body>
