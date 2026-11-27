@@ -1027,7 +1027,7 @@ function step(d) {
        topics: jid/<room>/cmd    commands from the phone (and for the PC watcher)
                jid/<room>/status this display's state, retained, with an "offline" last-will
    ===================================================================== */
-const Relay = { connected: false, client: null, reconnects: 0, seen: [] };
+const Relay = { connected: false, client: null, reconnects: 0, seen: [], iid: Math.random().toString(36).slice(2, 10) };
 const TOPIC = { cmd: `jid/${ROOM}/cmd`, status: `jid/${ROOM}/status` };
 let statusTimer = null, lastAck = null;
 function publish(obj) {
@@ -1035,7 +1035,7 @@ function publish(obj) {
   Relay.client.publish(TOPIC.status, JSON.stringify(obj), { qos: 1, retain: true });
 }
 function snapshot() {
-  const o = { t: 'status', mode, vol: S.qvol, digits: S.digits, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck,
+  const o = { t: 'status', iid: Relay.iid, mode, vol: S.qvol, digits: S.digits, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck,
               adh: Audio_.diag(), rc: Relay.reconnects };
   if (mode === 'quran') Object.assign(o, { s: Q.s, r: Q.r, ayah: Q.cur + 1, total: Q.verses.length, playing: !Q.audio.paused,
     pos: Math.round(Q.audio.currentTime || 0), dur: Math.round(Q.audio.duration || 0),
@@ -1103,7 +1103,7 @@ async function connectRelay() {
   const c = mqtt.connect(MQTT_URL, {
     clientId: 'jid-tv-' + Math.random().toString(36).slice(2, 10), clean: true, keepalive: 30,
     reconnectPeriod: 2000, connectTimeout: 10000, resubscribe: true,
-    will: { topic: TOPIC.status, payload: JSON.stringify({ t: 'status', mode: 'offline', at: Date.now() }), qos: 1, retain: true }
+    will: { topic: TOPIC.status, payload: JSON.stringify({ t: 'status', iid: Relay.iid, mode: 'offline', at: Date.now() }), qos: 1, retain: true }
   });
   Relay.client = c;
   c.on('connect', () => { Relay.connected = true; c.subscribe(TOPIC.cmd, { qos: 1 }); renderStatus(); sendStatus(); });
@@ -1111,8 +1111,10 @@ async function connectRelay() {
   c.on('close', () => { Relay.connected = false; renderStatus(); });
   c.on('message', onRelayMessage);
 }
-// while something is playing, refresh the phone's view every 15 s (messages are free on MQTT)
-setInterval(() => { if (mode !== 'dashboard') sendStatus(); }, 15000);
+// refresh the phone's view every 15 s while playing, and re-announce every 60 s on the dashboard
+// (this also overwrites a late "offline" notice left by a previous copy of the page)
+let hbTick = 0;
+setInterval(() => { hbTick++; if (mode !== 'dashboard' || hbTick % 4 === 0) sendStatus(); }, 15000);
 
 /* =====================================================================
    12. MAIN LOOP

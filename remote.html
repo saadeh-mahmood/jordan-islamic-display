@@ -252,6 +252,8 @@ async function send(cmd, args = {}, { ensure = false } = {}) {
   setPill('', 'لم تستجب الشاشة');
 }
 function onStatus(s) {
+  // an "offline" notice from an older copy of the TV page (e.g. after a reload) must not hide the live one
+  if (s.mode === 'offline' && last && last.mode !== 'offline' && last.iid && s.iid !== last.iid && Date.now() - lastAt < 120000) return;
   last = s; lastAt = Date.now();
   if (s.mode === 'offline') { setPill('', 'الشاشة غير مفتوحة'); renderNP(); return; }
   if (s.ack && waiters.has(s.ack)) waiters.get(s.ack)();
