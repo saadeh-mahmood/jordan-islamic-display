@@ -381,7 +381,7 @@ if (params.get('reset') === '1') { S = JSON.parse(JSON.stringify(DEFAULTS)); cha
 const saveSettings = () => LS.set('jid.settings', S);
 if (changed) saveSettings();
 const TV = params.get('tv') === '1';
-const VERSION = '2026-11-28.2';
+const VERSION = '2026-11-28.3';
 /* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
    unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
    The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque. */
@@ -816,11 +816,11 @@ let lastVerse = -1;
 const dayIndex = () => { const a = amman(); return Math.floor(Date.UTC(a.y, a.m - 1, a.day) / 86400000); };
 function verseSlot() {
   const t = Math.floor(Date.now() / 1000) % 600, daily = dayIndex() % VERSES.length;
-  if (t < 240) return { key: 'd' + daily, title: 'آية اليوم', v: VERSES[daily] };
+  if (t < 240) return { key: 'd' + daily, title: '', v: VERSES[daily] };
   const a = amman(), secs = a.h * 3600 + a.mi * 60 + a.s, F = state.data ? state.data.final : null;
   const jumuah = F && ((a.wd === 4 && secs >= F.maghrib * 60) || (a.wd === 5 && secs < F.maghrib * 60));
   const slot = Math.floor((t - 240) / 45);
-  if (jumuah && slot < 2) { const r = ADHKAR.friday[slot]; return { key: 'j' + slot, title: 'تذكير الجمعة', rem: r }; }
+  if (jumuah && slot < 2) { const r = ADHKAR.friday[slot]; return { key: 'j' + slot, title: '', rem: r }; }
   let idx = (Math.floor(Date.now() / 45000)) % VERSES.length; if (idx === daily) idx = (idx + 1) % VERSES.length;
   return { key: 'r' + idx, title: '', v: VERSES[idx] };
 }
