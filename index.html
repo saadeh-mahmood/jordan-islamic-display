@@ -65,6 +65,7 @@ main{display:grid;grid-template-columns:720px 1fr;gap:28px;min-height:0;directio
 #nextCard{flex:1;gap:10px;text-align:center;display:flex;flex-direction:column;justify-content:center}
 #nextName{font-family:var(--ar);font-size:120px;font-weight:700;color:var(--gold-l);line-height:1.15}
 #countdown{font-family:var(--num);font-weight:700;font-size:160px;line-height:1.05;letter-spacing:-.04em;color:var(--ink);direction:ltr}
+#nextAt:empty{display:none}
 #nextAt{font-family:var(--ar);font-size:46px;color:var(--muted)}
 #ramLine{display:none;font-family:var(--ar);font-size:40px;color:var(--em-950);background:linear-gradient(90deg,var(--gold-d),var(--gold-l),var(--gold-d));border-radius:14px;padding:2px 20px;margin:6px auto 0}
 #ramLine b{font-family:var(--num);font-weight:700}
@@ -183,7 +184,6 @@ footer{display:grid;grid-template-columns:repeat(6,1fr);gap:20px;position:relati
           <div class="col">
             <div class="card" id="nextCard">
               <div id="nowBanner"></div>
-              <div class="card-title">الصلاة القادمة</div>
               <div id="nextName">—</div>
               <div id="countdown">--:--:--</div>
               <div id="nextAt"></div>
@@ -381,7 +381,7 @@ if (params.get('reset') === '1') { S = JSON.parse(JSON.stringify(DEFAULTS)); cha
 const saveSettings = () => LS.set('jid.settings', S);
 if (changed) saveSettings();
 const TV = params.get('tv') === '1';
-const VERSION = '2026-11-28.3';
+const VERSION = '2026-11-28.4';
 /* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
    unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
    The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque. */
@@ -726,7 +726,7 @@ function renderPrayer(secs) {
   if (lastNextKey !== nx.k + nx.tomorrow) { $('nextName').textContent = nameOf(nx.k, nx.tomorrow ? false : state.friday); lastNextKey = nx.k + nx.tomorrow; }
   { const mm = nx.tomorrow ? state.tomorrow.final.fajr : state.data.final[nx.k], [h24, m60] = fmtMin(mm);
     const hm = S.h12 ? `${h24 % 12 || 12}:${pad(m60)}` : `${pad(h24)}:${pad(m60)}`;
-    $('nextAt').innerHTML = `الأذان الساعة <b>${N(hm)}</b>${S.h12 ? (h24 < 12 ? ' صباحاً' : h24 < 15 ? ' ظهراً' : ' مساءً') : ''}`; }
+    $('nextAt').innerHTML = ''; }   // the Adhan time is already on the tile below
   $('nextCard').classList.toggle('soon', left <= 600);
   const F = state.data.final;
   /* Iqama countdown: from the Adhan until the iqama the card shows "الإقامة" with its own countdown */
