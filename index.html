@@ -33,7 +33,7 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24
 .date-block{display:flex;flex-direction:column;gap:2px}
 .date-block.left{text-align:left;align-items:flex-end}
 .date-main{font-family:var(--ar);font-size:50px;font-weight:700;color:var(--gold-l);line-height:1.2}
-.date-sub{font-family:var(--ar);font-size:34px;color:var(--muted);line-height:1.2}
+.date-sub{font-family:var(--ar);font-size:44px;font-weight:700;color:var(--gold-l);line-height:1.2}
 .clock-wrap{text-align:center;direction:ltr}
 #clock{font-family:var(--num);font-weight:700;font-size:128px;line-height:1;letter-spacing:-.04em;color:var(--ink);text-shadow:0 0 30px rgba(212,175,55,.25)}
 #clock .sec{color:var(--gold);font-size:70px}
@@ -41,6 +41,7 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24
 #clock .tm{unicode-bidi:isolate;direction:ltr}
 #clock .ap{unicode-bidi:isolate;font-family:var(--ar);font-size:62px;color:var(--gold-l);margin-right:16px}
 .place{font-family:var(--ar);font-size:32px;color:var(--gold-l);margin-top:6px}
+.place:empty{display:none}
 .place .bgnow{display:inline-block;font-size:30px;color:var(--em-950);background:linear-gradient(90deg,var(--gold-d),var(--gold-l),var(--gold-d));border-radius:12px;padding:0 18px}
 
 /* ---------- views ---------- */
@@ -167,7 +168,7 @@ footer{display:grid;grid-template-columns:repeat(6,1fr);gap:20px;position:relati
       </div>
       <div class="clock-wrap">
         <div id="clock">--:--<span class="sec">:--</span></div>
-        <div class="place">عمّان · الأردن</div>
+        <div class="place"></div>
       </div>
       <div class="date-block left">
         <div class="date-main" id="gregMain">—</div>
@@ -190,7 +191,7 @@ footer{display:grid;grid-template-columns:repeat(6,1fr);gap:20px;position:relati
             </div>
           </div>
           <div class="card" id="verseCard">
-            <div class="card-title" id="verseTitle">مِن كتاب الله</div>
+            <div class="card-title" id="verseTitle"></div>
             <div id="verseBox"><div id="verseInner"><div id="verseAr"></div><div id="verseRef"></div></div></div>
           </div>
         </main>
@@ -361,7 +362,9 @@ const LS = {
 };
 const DEFAULTS = { offsets: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
                    source: 'awqaf', hijriAdj: 0, adhan: true, volume: 1, qvol: 1, h12: true, digits: 'en', reciter: 7, repeat: 'stop',
-                   iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15, jumuah: 30 }, night: true, ramadan: 'auto' };
+                   iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15, jumuah: 30 }, night: true, ramadan: 'auto',
+                   adhanDelay: 0,     // seconds after the minute to start the Adhan (to match the local mosque)
+                   preAlert: true };  // short chime 30 minutes before each prayer
 let S = Object.assign({}, DEFAULTS, LS.get('jid.settings', {}));
 S.offsets = Object.assign({}, DEFAULTS.offsets, S.offsets || {});
 if ((S.v || 1) < 2) { S.h12 = true; S.v = 2; LS.set('jid.settings', S); }   // v2: 12-hour clock by default
@@ -379,6 +382,7 @@ if (params.get('reset') === '1') { S = JSON.parse(JSON.stringify(DEFAULTS)); cha
 const saveSettings = () => LS.set('jid.settings', S);
 if (changed) saveSettings();
 const TV = params.get('tv') === '1';
+const VERSION = '2026-11-28.1';
 const RAMADAN_PREVIEW = params.get('ramadan') === '1';   // ?ramadan=1 shows Ramadan mode for testing
 const ROOM = (params.get('room') || '').replace(/[^A-Za-z0-9_-]/g, '');
 const N = s => arDigits(s);   // the TV always uses Arabic-Indic digits (١٢٣)
@@ -425,6 +429,7 @@ function dayData(a) {
 }
 function storeOfficial(msg) {
   if (!msg || !msg.days) return;
+  publishEvent({ type: 'official-received', days: Object.keys(msg.days).length });
   const o = LS.get('jid.official', { days: {} });
   Object.assign(o.days, msg.days); o.fetched = msg.fetched;
   const keep = addDays(amman(), -3).iso;                       // keep a small rolling window
@@ -554,11 +559,11 @@ const repText = n => n > 1 ? (REP_AR[n] || `${N(n)} مرّة`) : '';
 const Audio_ = (() => {
   let ctx = null, el = null, playing = false;
   const ensureCtx = () => { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch {} return ctx; };
-  function chime() {
+  function chime(reps = 3) {
     const c = ensureCtx(); if (!c) return;
     const notes = [523.25, 659.25, 783.99, 698.46, 659.25, 587.33, 523.25];
     let t = c.currentTime + 0.05;
-    for (let rep = 0; rep < 3; rep++) {
+    for (let rep = 0; rep < reps; rep++) {
       notes.forEach((f, i) => {
         const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
         o.type = 'sine'; o.frequency.value = f; o2.type = 'triangle'; o2.frequency.value = f * 2; g2.gain.value = 0.15;
@@ -579,17 +584,23 @@ const Audio_ = (() => {
     let i = clamp(first | 0, 0, ADHAN_SOURCES.length - 1); playing = true; rescues = 0;
     const tryNext = why => {
       clearTimeout(startTimer);
-      if (why) lastErr = `${srcIdx}:${why}`;
+      if (why) { lastErr = `${srcIdx}:${why}`; if (typeof publishEvent === 'function') publishEvent({ type: 'adhan-error', src: srcIdx, err: why }); }
       if (!playing) return;
-      if (i >= ADHAN_SOURCES.length) { playing = false; st = 'chime'; chime(); return; }
+      if (i >= ADHAN_SOURCES.length) { playing = false; st = 'chime'; chime(); if (typeof publishEvent === 'function') publishEvent({ type: 'adhan-error', what: 'all sources failed, played chime', err: lastErr }); return; }
       if (el) { el.onerror = null; el.onended = null; try { el.pause(); } catch {} }
       srcIdx = i; st = 'loading';
       el = new Audio(); el.preload = 'auto'; el.volume = Math.max(0.05, S.volume);
       el.src = (ADHAN_SOURCES[i] === LOCAL_ADHAN && localBlob) ? localBlob : ADHAN_SOURCES[i]; i++;
       const me = el;
       el.onerror = () => { if (me === el) tryNext('err' + (me.error ? me.error.code : '')); };
-      el.onplaying = () => { if (me === el) { st = 'playing'; clearTimeout(startTimer); } };
-      el.onended = () => { if (me === el) { playing = false; st = 'ended'; } };
+      el.onplaying = () => { if (me === el) {
+        const first = st !== 'playing'; st = 'playing'; clearTimeout(startTimer);
+        if (first && typeof publishEvent === 'function') {
+          const ex = api.expect || {};
+          publishEvent({ type: 'adhan-sound-start', k: ex.k, src: me.src.startsWith('blob:') ? 'local' : me.src.split('/').pop(),
+                         lateMs: ex.sched ? Date.now() - ex.sched : null });
+        } } };
+      el.onended = () => { if (me === el) { playing = false; st = 'ended'; if (typeof publishEvent === 'function') publishEvent({ type: 'adhan-ended', k: (api.expect || {}).k, durSec: Math.round(me.duration || 0) }); } };
       el.play().catch(err => { if (me !== el) return; if (err && err.name === 'NotAllowedError') { playing = false; st = 'blocked'; lastErr = 'NotAllowed'; chime(); } else tryNext(err && err.name); });
       // if a source hasn't started within 12 s, move on to the next one
       startTimer = setTimeout(() => { if (me === el && st === 'loading') tryNext('timeout'); }, 12000);
@@ -631,7 +642,8 @@ const Audio_ = (() => {
     } catch {}
   }
   const autoplayAllowed = () => { const c = ensureCtx(); return !!c && c.state === 'running'; };
-  return { play, stop, chime, unlock, autoplayAllowed, diag, prewarm, isPlaying: () => playing };
+  const api = { play, stop, chime, unlock, autoplayAllowed, diag, prewarm, isPlaying: () => playing, expect: null };
+  return api;
 })();
 
 /* =====================================================================
@@ -684,6 +696,8 @@ function renderDates(a) {
   $('hijriSub').textContent = `${N(h.y)} هـ`;
 }
 function newDay(a) {
+  setTimeout(() => { if (state.data) publishEvent({ type: 'day-times', iso: a.iso, source: state.data.source,
+    times: Object.fromEntries(KEYS.map(k => [k, `${pad(state.data.final[k] / 60 | 0)}:${pad(state.data.final[k] % 60)}`])) }); }, 3000);
   state.iso = a.iso; state.friday = a.wd === 5; state.a = a;
   state.data = dayData(a); state.tomorrow = dayData(addDays(a, 1));
   renderDates(a); buildTiles(); lastNextKey = null;
@@ -691,12 +705,18 @@ function newDay(a) {
 
 function nextPrayer(secs) {
   const F = state.data.final;
-  for (const k of PRAYERS) if (F[k] * 60 > secs) return { k, at: F[k] * 60, tomorrow: false };
-  return { k: 'fajr', at: 86400 + state.tomorrow.final.fajr * 60, tomorrow: true };
+  const D = S.adhanDelay || 0;
+  for (const k of PRAYERS) if (F[k] * 60 + D > secs) return { k, at: F[k] * 60 + D, tomorrow: false };
+  return { k: 'fajr', at: 86400 + state.tomorrow.final.fajr * 60 + D, tomorrow: true };
 }
 function currentKey(secs) { const F = state.data.final; let cur = null; for (const k of KEYS) if (F[k] * 60 <= secs) cur = k; return cur; }
 let lastNextKey = null;
-function countdownText(left) { return N(`${pad(Math.floor(left / 3600))}:${pad(Math.floor(left % 3600 / 60))}:${pad(left % 60)}`); }
+// no insignificant leading zeros: 1:05:09 · 17:40 · 9:05 · 45
+function countdownText(left) {
+  left = Math.max(0, Math.floor(left));
+  const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), x = left % 60;
+  return N(h ? `${h}:${pad(m)}:${pad(x)}` : m ? `${m}:${pad(x)}` : `${x}`);
+}
 function renderPrayer(secs) {
   const nx = nextPrayer(secs), left = nx.at - secs;
   $('countdown').textContent = countdownText(left);
@@ -710,7 +730,8 @@ function renderPrayer(secs) {
   let recent = null, iqAt = 0;
   for (const k of PRAYERS) {
     const mins = S.iqama[(k === 'dhuhr' && state.friday) ? 'jumuah' : k] || 0;
-    if (secs >= F[k] * 60 && secs < (F[k] + mins) * 60) { recent = k; iqAt = (F[k] + mins) * 60; }
+    const st0 = F[k] * 60 + (S.adhanDelay || 0);
+    if (secs >= st0 && secs < (F[k] + mins) * 60 + (S.adhanDelay || 0)) { recent = k; iqAt = (F[k] + mins) * 60 + (S.adhanDelay || 0); }
   }
   if (recent) {
     $('nowBanner').textContent = `حان الآن وقت صلاة ${nameOf(recent, state.friday)}`;
@@ -760,11 +781,22 @@ function checkAdhan(secs) {
   const F = state.data.final;
   for (const k of PRAYERS) {
     const at = F[k] * 60, id = state.iso + ':' + k;
+    const D = S.adhanDelay || 0;
     if (secs === at - 180) Audio_.prewarm();
-    if (secs >= at && secs < at + 90 && !played[id]) {
+    // audible reminder 30 minutes before each prayer
+    if (S.preAlert && secs >= at - 1800 && secs < at - 1770 && !played[id + ':pre']) {
+      played[id + ':pre'] = 1; LS.set('jid.played', played);
+      Audio_.chime(1);
+      publishEvent({ type: 'pre-alert', k, iso: state.iso, prayerAt: `${pad(F[k] / 60 | 0)}:${pad(F[k] % 60)}` });
+    }
+    if (secs >= at + D && secs < at + D + 90 && !played[id]) {
       played = { [id]: 1 }; LS.set('jid.played', played);
       if (mode !== 'dashboard') setMode('dashboard');      // prayer time interrupts Qur'an / athkar
       if (S.adhan) {
+        const a0 = amman(), sched = Date.now() - ((a0.h * 3600 + a0.mi * 60 + a0.s) - (at + D)) * 1000 - (Date.now() % 1000);
+        Audio_.expect = { k, sched };
+        publishEvent({ type: 'adhan-trigger', k, iso: state.iso, prayerAt: `${pad(F[k] / 60 | 0)}:${pad(F[k] % 60)}`, delaySec: D,
+                       lateMs: Date.now() - sched, source: state.data.source });
         Audio_.play();
         // report the outcome to the PC watcher's health check 25 s later
         setTimeout(() => { const d = Audio_.diag(); publishEvent({ type: 'adhan', k, iso: state.iso, result: d.st, local: d.local, src: d.i, err: d.err }); }, 25000);
@@ -787,7 +819,7 @@ function verseSlot() {
   const slot = Math.floor((t - 240) / 45);
   if (jumuah && slot < 2) { const r = ADHKAR.friday[slot]; return { key: 'j' + slot, title: 'تذكير الجمعة', rem: r }; }
   let idx = (Math.floor(Date.now() / 45000)) % VERSES.length; if (idx === daily) idx = (idx + 1) % VERSES.length;
-  return { key: 'r' + idx, title: 'مِن كتاب الله', v: VERSES[idx] };
+  return { key: 'r' + idx, title: '', v: VERSES[idx] };
 }
 function renderVerse(force) {
   const sl = verseSlot();
@@ -795,7 +827,7 @@ function renderVerse(force) {
   const first = lastVerse === -1; lastVerse = sl.key;
   const box = $('verseBox');
   const swap = () => {
-    $('verseTitle').textContent = sl.title;
+    $('verseTitle').textContent = sl.title; $('verseTitle').style.display = sl.title ? '' : 'none';
     if (sl.rem) {
       $('verseAr').style.fontFamily = 'var(--ar)';
       $('verseAr').textContent = sl.rem[0];
@@ -829,6 +861,7 @@ function setView(v) {
   renderBg(); sendStatus();
 }
 function setMode(m) {
+  if (m !== mode) publishEvent({ type: 'mode', from: mode, to: m });
   if (m === mode) { setView(m); return; }
   // leaving a player also cancels anything it is still loading (token bump), so audio can't start late
   if (m !== 'quran') { Q.token++; Q.audio.pause(); Q.pendingSeek = 0; Stream.stop(); Q.url = ''; }
@@ -839,9 +872,9 @@ function setMode(m) {
   renderBg(); sendStatus();
 }
 /* while something plays behind the dashboard, the line under the clock says what it is */
-let lastBg = '';
+let lastBg = null;
 function renderBg() {
-  let html = 'عمّان · الأردن';
+  let html = '';
   if (view === 'dashboard' && mode === 'quran' && Q.s) html = `<span class="bgnow">${Q.audio.paused ? '⏸' : '▶'} سورة ${SURAHS[Q.s - 1][0]} · ${RECITERS[Q.r] ? RECITERS[Q.r][0] : ''}</span>`;
   if (view === 'dashboard' && mode === 'athkar') html = `<span class="bgnow">${A.paused ? '⏸' : '▶'} ${A.title}</span>`;
   if (html !== lastBg) { lastBg = html; document.querySelector('.place').innerHTML = html; }
@@ -946,6 +979,7 @@ setInterval(() => {
   Q.stuck = Math.abs(t - Q.lastT) < 0.05 ? Q.stuck + 1 : 0; Q.lastT = t;
   if (Q.stuck < 4) return;
   Q.stuck = 0; Q.recoveries++;
+  publishEvent({ type: 'quran-stall', s: Q.s, atSec: Math.round(t), bufferedAhead: Math.round(bufferedAhead(Q.audio)) });
   if (bufferedAhead(Q.audio) > 1.5 && requestAppRestart({ cmd: 'quran', s: Q.s, r: Q.r, a: Math.max(1, Q.cur + 1), repeat: S.repeat })) {
     $('qvMsg').textContent = 'جارٍ إعادة تشغيل الصوت…'; return;
   }
@@ -982,6 +1016,7 @@ function showAyah(i, instant) {
 function qMessage(text) { $('qvAyah').innerHTML = `<span class="pv-msg">${text}</span>`; $('qvAyahNo').textContent = ''; }
 async function playQuran(s, r, a = 1) {
   s = clamp(parseInt(s, 10) || 1, 1, 114); r = RECITERS[r] ? +r : (RECITERS[S.reciter] ? S.reciter : 7);
+  publishEvent({ type: 'quran-start', s, surah: SURAHS[s - 1][0], r, reciter: RECITERS[r][0], fromAyah: a });
   S.reciter = r; saveSettings();
   Audio_.stop(); Q.audio.pause();
   const token = ++Q.token;
@@ -1012,6 +1047,7 @@ async function playQuran(s, r, a = 1) {
   } catch (e) {
     if (token !== Q.token) return;
     qMessage('تعذّر تحميل التلاوة، تحقّق من الاتصال بالإنترنت');
+    publishEvent({ type: 'quran-error', s, err: String(e && e.message || e) });
     setTimeout(() => { if (token === Q.token && mode === 'quran' && !Q.verses.length) setMode('dashboard'); }, 8000);
   }
   sendStatus();
@@ -1032,6 +1068,7 @@ Q.audio.addEventListener('playing', () => { if (mode === 'quran') sendStatus(); 
 Q.audio.addEventListener('pause', () => { if (mode === 'quran' && !Q.audio.ended) stage.classList.add('paused'); });
 Q.audio.addEventListener('ended', () => {
   if (mode !== 'quran') return;
+  publishEvent({ type: 'quran-ended', s: Q.s, surah: SURAHS[Q.s - 1][0] });
   if (S.repeat === 'one') playQuran(Q.s, Q.r);
   else if (S.repeat === 'next' && Q.s < 114) playQuran(Q.s + 1, Q.r);
   else setMode('dashboard');
@@ -1040,6 +1077,7 @@ Q.audio.addEventListener('error', () => {
   if (mode !== 'quran' || !Q.url || Q.reopening) return;
   if (Q.how === 'stream') { Q.how = 'direct'; Stream.stop(); const t = Q.audio.currentTime || 0; Q.audio.src = Q.url; Q.pendingSeek = t; Q.audio.play().catch(() => {}); }
   else qMessage('تعذّر تشغيل الملف الصوتي');
+  publishEvent({ type: 'quran-error', s: Q.s, err: 'media error ' + (Q.audio.error ? Q.audio.error.code : '?'), how: Q.how });
 });
 function quranSeekAyah(d) {
   if (!Q.times.length) return;
@@ -1168,10 +1206,16 @@ let statusTimer = null, lastAck = null;
 const liveClients = () => Relay.clients.filter(c => c.connected);
 function publishTo(topic, obj, retain = false) { liveClients().forEach(c => c.publish(topic, JSON.stringify(obj), { qos: 1, retain })); }
 function publish(obj) { if (ROOM) publishTo(TOPIC.status, obj, true); }
-function publishEvent(obj) { if (ROOM) publishTo(TOPIC.event, Object.assign({ t: 'event', iid: Relay.iid, at: Date.now() }, obj)); }
+const pendingEvents = [];
+function publishEvent(obj) {
+  if (!ROOM) return;
+  const ev = Object.assign({ t: 'event', iid: Relay.iid, at: Date.now(), id: Relay.iid + '-' + Math.random().toString(36).slice(2, 8) }, obj);
+  if (liveClients().length) publishTo(TOPIC.event, ev); else if (pendingEvents.push(ev) > 200) pendingEvents.shift();
+}
+function flushEvents() { while (pendingEvents.length && liveClients().length) publishTo(TOPIC.event, pendingEvents.shift()); }
 function snapshot() {
   const o = { t: 'status', iid: Relay.iid, mode, view, vol: S.qvol, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck,
-              adh: Audio_.diag(), rc: Relay.reconnects, iqama: S.iqama, night: S.night, ramadan: S.ramadan, src: state.data ? state.data.source : '',
+              adh: Audio_.diag(), rc: Relay.reconnects, iqama: S.iqama, night: S.night, ramadan: S.ramadan, adhanDelay: S.adhanDelay, preAlert: S.preAlert, ver: VERSION, src: state.data ? state.data.source : '',
               brokers: liveClients().length };
   { const a = amman(), sec = a.h * 3600 + a.mi * 60 + a.s, nx = nextPrayer(sec); o.nextAdhan = { k: nx.k, at: Date.now() + (nx.at - sec) * 1000 }; }
   if (mode === 'quran') Object.assign(o, { s: Q.s, r: Q.r, ayah: Q.cur + 1, total: Q.verses.length, playing: !Q.audio.paused,
@@ -1185,6 +1229,7 @@ function snapshot() {
 function sendStatus() { if (!ROOM) return; clearTimeout(statusTimer); statusTimer = setTimeout(() => { publish(snapshot()); lastAck = null; }, 400); }
 function handleCommand(m) {
   if (!m || m.t !== 'cmd' || m.to === 'pc') return;
+  if (m.cmd !== 'ping') publishEvent({ type: 'command', cmd: m.cmd, args: Object.fromEntries(Object.entries(m).filter(([k]) => !['t','to','id','ts','cmd'].includes(k))) });
   lastAck = m.id || null;
   switch (m.cmd) {
     case 'ping': break;
@@ -1205,6 +1250,8 @@ function handleCommand(m) {
     case 'dhikr': showSingleDhikr(m.text, m.rep, m.title, m.audio); return;
     case 'set':
       if (typeof m.adhan === 'boolean') S.adhan = m.adhan;
+      if (Number.isFinite(+m.adhanDelay) && m.adhanDelay !== null && m.adhanDelay !== '') S.adhanDelay = clamp(Math.round(+m.adhanDelay), -30, 120);
+      if (typeof m.preAlert === 'boolean') S.preAlert = m.preAlert;
       if (typeof m.night === 'boolean') S.night = m.night;
       if (['auto','on','off'].includes(m.ramadan)) S.ramadan = m.ramadan;
       if (m.iqama && typeof m.iqama === 'object') for (const k of Object.keys(DEFAULTS.iqama)) if (Number.isFinite(+m.iqama[k])) S.iqama[k] = clamp(Math.round(+m.iqama[k]), 0, 60);
@@ -1250,7 +1297,7 @@ async function connectRelay() {
       will: { topic: TOPIC.status, payload: JSON.stringify({ t: 'status', iid: Relay.iid, mode: 'offline', at: Date.now() }), qos: 1, retain: true }
     });
     Relay.clients.push(c);
-    c.on('connect', () => { Relay.connected = true; c.subscribe([TOPIC.cmd, TOPIC.official], { qos: 1 }); renderStatus(); sendStatus(); });
+    c.on('connect', () => { Relay.connected = true; c.subscribe([TOPIC.cmd, TOPIC.official], { qos: 1 }); renderStatus(); sendStatus(); flushEvents(); });
     c.on('reconnect', () => { Relay.reconnects++; });
     c.on('close', () => { Relay.connected = liveClients().length > 0; renderStatus(); });
     c.on('message', onRelayMessage);
@@ -1365,6 +1412,7 @@ $('startBtn').onclick = start;
 $('testBtn').onclick = () => { Audio_.unlock(); Audio_.play(); };
 
 loop();
+setTimeout(() => publishEvent({ type: 'page-load', version: VERSION, tv: TV, ua: navigator.userAgent.slice(0, 80) }), 6000);
 connectRelay();
 setTimeout(() => Audio_.prewarm(), 8000);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastVerse = -1; renderVerse(true); });

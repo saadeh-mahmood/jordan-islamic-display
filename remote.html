@@ -198,6 +198,10 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
       <button class="btn" id="adhanStop">■ إيقاف الأذان</button>
     </div>
     <div class="switch"><span>رفع الأذان في أوقات الصلاة</span><input type="checkbox" id="adhanOn" checked></div>
+    <div class="section-t">توقيت الأذان</div>
+    <div class="switch"><span>تأخير بدء الأذان (بالثواني)<br><small style="color:var(--muted)">لمطابقة مسجد الحي: موجب = يبدأ بعد بداية الدقيقة</small></span>
+      <span class="st iqr" style="border:0;background:none;padding:0"><button id="adMinus">−</button><b id="adVal">٠</b><button id="adPlus">+</button></span></div>
+    <div class="switch"><span>تنبيه صوتي قبل الصلاة بنصف ساعة</span><input type="checkbox" id="preOn" checked></div>
     <div class="section-t">الإقامة · عدد الدقائق بعد الأذان</div>
     <div class="iq" id="iqGrid"></div>
     <div class="switch"><span>الوضع الليلي<br><small style="color:var(--muted)">تخفيف إضاءة الشاشة بعد العشاء بساعة حتى الفجر</small></span><input type="checkbox" id="nightOn" checked></div>
@@ -575,7 +579,15 @@ $('nightOn').onchange = e => send('set', { night: e.target.checked });
 document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-rm]').forEach(x => x.classList.toggle('on', x === b)); send('set', { ramadan: b.dataset.rm });
 });
+let adDelay = 0, adTouched = 0, adTimer = null;
+const showAd = () => { $('adVal').textContent = (adDelay < 0 ? '−' : '') + ar(Math.abs(adDelay)); };
+const stepAd = d => { adDelay = Math.max(-30, Math.min(120, adDelay + d)); adTouched = Date.now(); showAd();
+  clearTimeout(adTimer); adTimer = setTimeout(() => send('set', { adhanDelay: adDelay }), 700); };
+$('adPlus').onclick = () => stepAd(1); $('adMinus').onclick = () => stepAd(-1);
+$('preOn').onchange = e => send('set', { preAlert: e.target.checked });
 function renderSettingsFromTv(s) {
+  if (Number.isFinite(s.adhanDelay) && Date.now() - adTouched > 3000) { adDelay = s.adhanDelay; showAd(); }
+  if (typeof s.preAlert === 'boolean') $('preOn').checked = s.preAlert;
   if (s.iqama && Date.now() - iqTouched > 3000) { iq = Object.assign(iq, s.iqama); renderIq(); }
   if (typeof s.night === 'boolean') $('nightOn').checked = s.night;
   if (s.ramadan) document.querySelectorAll('[data-rm]').forEach(x => x.classList.toggle('on', x.dataset.rm === s.ramadan));
