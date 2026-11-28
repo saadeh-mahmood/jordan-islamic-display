@@ -363,7 +363,6 @@ const LS = {
 const DEFAULTS = { offsets: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
                    source: 'awqaf', hijriAdj: 0, adhan: true, volume: 1, qvol: 1, h12: true, digits: 'en', reciter: 7, repeat: 'stop',
                    iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15, jumuah: 30 }, night: true, ramadan: 'auto',
-                   adhanDelay: 0,     // seconds after the minute to start the Adhan (to match the local mosque)
                    preAlert: true };  // short chime 30 minutes before each prayer
 let S = Object.assign({}, DEFAULTS, LS.get('jid.settings', {}));
 S.offsets = Object.assign({}, DEFAULTS.offsets, S.offsets || {});
@@ -382,7 +381,11 @@ if (params.get('reset') === '1') { S = JSON.parse(JSON.stringify(DEFAULTS)); cha
 const saveSettings = () => LS.set('jid.settings', S);
 if (changed) saveSettings();
 const TV = params.get('tv') === '1';
-const VERSION = '2026-11-28.1';
+const VERSION = '2026-11-28.2';
+/* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
+   unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
+   The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque. */
+const ADHAN_OFFSET = 3;
 const RAMADAN_PREVIEW = params.get('ramadan') === '1';   // ?ramadan=1 shows Ramadan mode for testing
 const ROOM = (params.get('room') || '').replace(/[^A-Za-z0-9_-]/g, '');
 const N = s => arDigits(s);   // the TV always uses Arabic-Indic digits (١٢٣)
@@ -705,7 +708,7 @@ function newDay(a) {
 
 function nextPrayer(secs) {
   const F = state.data.final;
-  const D = S.adhanDelay || 0;
+  const D = ADHAN_OFFSET;
   for (const k of PRAYERS) if (F[k] * 60 + D > secs) return { k, at: F[k] * 60 + D, tomorrow: false };
   return { k: 'fajr', at: 86400 + state.tomorrow.final.fajr * 60 + D, tomorrow: true };
 }
@@ -730,8 +733,8 @@ function renderPrayer(secs) {
   let recent = null, iqAt = 0;
   for (const k of PRAYERS) {
     const mins = S.iqama[(k === 'dhuhr' && state.friday) ? 'jumuah' : k] || 0;
-    const st0 = F[k] * 60 + (S.adhanDelay || 0);
-    if (secs >= st0 && secs < (F[k] + mins) * 60 + (S.adhanDelay || 0)) { recent = k; iqAt = (F[k] + mins) * 60 + (S.adhanDelay || 0); }
+    const st0 = F[k] * 60 + ADHAN_OFFSET;
+    if (secs >= st0 && secs < (F[k] + mins) * 60 + ADHAN_OFFSET) { recent = k; iqAt = (F[k] + mins) * 60 + ADHAN_OFFSET; }
   }
   if (recent) {
     $('nowBanner').textContent = `حان الآن وقت صلاة ${nameOf(recent, state.friday)}`;
@@ -781,7 +784,7 @@ function checkAdhan(secs) {
   const F = state.data.final;
   for (const k of PRAYERS) {
     const at = F[k] * 60, id = state.iso + ':' + k;
-    const D = S.adhanDelay || 0;
+    const D = ADHAN_OFFSET;
     if (secs === at - 180) Audio_.prewarm();
     // audible reminder 30 minutes before each prayer
     if (S.preAlert && secs >= at - 1800 && secs < at - 1770 && !played[id + ':pre']) {
@@ -1215,7 +1218,7 @@ function publishEvent(obj) {
 function flushEvents() { while (pendingEvents.length && liveClients().length) publishTo(TOPIC.event, pendingEvents.shift()); }
 function snapshot() {
   const o = { t: 'status', iid: Relay.iid, mode, view, vol: S.qvol, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck,
-              adh: Audio_.diag(), rc: Relay.reconnects, iqama: S.iqama, night: S.night, ramadan: S.ramadan, adhanDelay: S.adhanDelay, preAlert: S.preAlert, ver: VERSION, src: state.data ? state.data.source : '',
+              adh: Audio_.diag(), rc: Relay.reconnects, iqama: S.iqama, night: S.night, ramadan: S.ramadan, adhanDelay: ADHAN_OFFSET, preAlert: S.preAlert, ver: VERSION, src: state.data ? state.data.source : '',
               brokers: liveClients().length };
   { const a = amman(), sec = a.h * 3600 + a.mi * 60 + a.s, nx = nextPrayer(sec); o.nextAdhan = { k: nx.k, at: Date.now() + (nx.at - sec) * 1000 }; }
   if (mode === 'quran') Object.assign(o, { s: Q.s, r: Q.r, ayah: Q.cur + 1, total: Q.verses.length, playing: !Q.audio.paused,
@@ -1250,7 +1253,6 @@ function handleCommand(m) {
     case 'dhikr': showSingleDhikr(m.text, m.rep, m.title, m.audio); return;
     case 'set':
       if (typeof m.adhan === 'boolean') S.adhan = m.adhan;
-      if (Number.isFinite(+m.adhanDelay) && m.adhanDelay !== null && m.adhanDelay !== '') S.adhanDelay = clamp(Math.round(+m.adhanDelay), -30, 120);
       if (typeof m.preAlert === 'boolean') S.preAlert = m.preAlert;
       if (typeof m.night === 'boolean') S.night = m.night;
       if (['auto','on','off'].includes(m.ramadan)) S.ramadan = m.ramadan;
