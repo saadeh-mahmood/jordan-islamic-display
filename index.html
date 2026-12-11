@@ -402,7 +402,7 @@ const TV = params.get('tv') === '1';
    30-minute chime (those stay on the TV), never connects to the relay, takes commands from the remote page
    (same origin) through postMessage and reports its state back the same way. */
 const EMBED = params.get('embed') === '1' && window.parent !== window;
-const VERSION = '2026-12-11.4';
+const VERSION = '2026-12-11.5';
 /* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
    unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
    The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque.
@@ -441,15 +441,20 @@ async function syncApi(a) {
 }
 /* Official ministry times, downloaded daily by the PC watcher from awqaf.gov.jo and delivered over MQTT
    (retained), stored here so they survive reloads: { "2026-11-27": [fajr, sunrise, dhuhr, asr, maghrib, isha] } */
+/* Year table: the ministry's time for each calendar date (MM-DD), from every day the PC has ever collected
+   (times.json on GitHub Pages). Used only when there's no fresh official time for the date itself. */
+function yearDay(iso) { const y = LS.get('jid.year', {}); return y[iso.slice(5)] || (iso.slice(5) === '02-29' ? y['02-28'] : null) || null; }
 function officialDay(iso) { const o = LS.get('jid.official', {}); return o.days && o.days[iso] ? o.days[iso] : null; }
 function dayData(a) {
   const eng = Engine.times(a.y, a.m, a.day);
   const api = LS.get(apiKey(a.iso));
-  const off = officialDay(a.iso);
-  const offT = off ? Object.fromEntries(KEYS.map((k, i) => [k, off[i]])) : null;
+  const off = officialDay(a.iso), yr = off ? null : yearDay(a.iso);
+  const toT = arr => Object.fromEntries(KEYS.map((k, i) => [k, arr[i]]));
+  const offT = off ? toT(off) : null;
   let base = eng, source = 'الحساب الفلكي';
   if (S.source === 'api' && api) { base = api.times; source = 'الخدمة الإلكترونية'; }
   else if (S.source !== 'engine' && offT) { base = offT; source = 'مواقيت الوزارة'; }
+  else if (S.source !== 'engine' && yr) { base = toT(yr); source = 'مواقيت الوزارة · العام الماضي'; }
   const final = {}; for (const k of KEYS) final[k] = base[k] + (S.offsets[k] || 0);
   return { final, eng, api, official: offT, source };
 }
@@ -1448,7 +1453,14 @@ $('testBtn').onclick = () => { Audio_.unlock(); Audio_.play(); };
    has the ministry's times even when the home PC is off. The PC's copy over the relay still works too. */
 function loadTimesFile() {
   fetch('times.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
-    .then(m => { if (m && m.days) storeOfficial(Object.assign({ via: 'github' }, m)); }).catch(() => {});
+    .then(m => {
+      if (!m || !m.days) return;
+      const y = {}; for (const k of Object.keys(m.days).sort()) y[k.slice(5)] = m.days[k];   // newest year wins
+      LS.set('jid.year', y);
+      const keep = addDays(amman(), -3).iso, recent = {};
+      for (const [k, v] of Object.entries(m.days)) if (k >= keep) recent[k] = v;
+      if (Object.keys(recent).length) storeOfficial({ via: 'github', fetched: m.fetched, days: recent }); else state.iso = null;
+    }).catch(() => {});
 }
 loadTimesFile(); setInterval(loadTimesFile, 3 * 3600 * 1000);
 
