@@ -47,7 +47,10 @@ google-cast-launcher{width:30px;height:30px;--connected-color:#f3dc92;--disconne
 /* live copy of the TV screen */
 .tvbox{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#155f47;border:1px solid rgba(212,175,55,.3);cursor:zoom-in}
 .tvbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
-.tvbox:fullscreen{border-radius:0;border:0;aspect-ratio:auto;cursor:zoom-out}
+/* the screen tab opens full-screen, upright; the phone's back button returns */
+#p-view.full{display:block;position:fixed;inset:0;z-index:200;background:#155f47;margin:0}
+#p-view.full .tvbox{width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;cursor:default}
+#p-view.full .hint{display:none}
 /* controls */
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
 .field label{font-size:12px;color:var(--muted)}
@@ -490,20 +493,33 @@ $('phoneAudio').onchange = e => {
   npWasActive = false; renderNP();
 };
 if (phoneAudio) screenFrame();
-$('tvBox').onclick = () => {
-  const b = $('tvBox');
-  if (document.fullscreenElement) { document.exitFullscreen(); return; }
-  if (b.requestFullscreen) b.requestFullscreen().then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch {} }).catch(() => {});
-};
+/* Full-screen screen view: opened by the "الشاشة" tab, closed by the phone's back button (a history entry
+   is added on open), which returns to the tab that was open before. */
+function openFull() {
+  screenFrame();
+  $('p-view').classList.add('full');
+  if (!(history.state && history.state.tvfull)) history.pushState({ tvfull: 1 }, '');
+  const d = document.documentElement;
+  if (d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+function closeFull() {
+  $('p-view').classList.remove('full');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+addEventListener('popstate', () => { if ($('p-view').classList.contains('full')) closeFull(); });
+// leaving browser full-screen (some phones use the first back press for that) also closes the view
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && $('p-view').classList.contains('full') && history.state && history.state.tvfull) history.back();
+});
 
 /* ---------------- tabs ---------------- */
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  if (t.dataset.p === 'view') { openFull(); return; }      // opens over everything; back returns here
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.p));
   LS.set('jidr.tab', t.dataset.p);
-  if (t.dataset.p === 'view') screenFrame();
 });
-const savedTab = LS.get('jidr.tab', 'quran'); const tb = document.querySelector(`.tab[data-p="${savedTab}"]`); if (tb) tb.click();
+let savedTab = LS.get('jidr.tab', 'quran'); if (savedTab === 'view') savedTab = 'quran'; const tb = document.querySelector(`.tab[data-p="${savedTab}"]`); if (tb) tb.click();
 
 /* ---------------- Qur'an tab ---------------- */
 $('reciter').innerHTML = RECITERS.map(([id, n, st]) => `<option value="${id}">${n} · ${st}</option>`).join('');

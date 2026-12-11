@@ -81,6 +81,22 @@ main{display:grid;grid-template-columns:720px 1fr;gap:28px;min-height:0;directio
 #nextCard.now .card-title{display:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.72}}
 
+/* ---------- portrait (phone held upright): 1080×1920 stage, everything stacked ---------- */
+#stage.portrait{width:1080px;height:1920px}
+#stage.portrait #shift{grid-template-rows:320px 1fr;padding:40px 36px 46px}
+#stage.portrait header{grid-template-columns:1fr 1fr;row-gap:14px}
+#stage.portrait .clock-wrap{grid-column:1 / -1;order:-1}
+#stage.portrait .date-block.left{align-items:flex-start;text-align:left}
+#stage.portrait #dash{grid-template-rows:1fr 440px}
+#stage.portrait main{grid-template-columns:1fr;grid-template-rows:470px 1fr;gap:24px}
+#stage.portrait footer{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1fr}
+#stage.portrait footer[data-n="7"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+#stage.portrait #dash{grid-template-columns:minmax(0,1fr)}
+#stage.portrait main{grid-template-columns:minmax(0,1fr) !important}
+#stage.portrait .pv-card{padding:30px 34px}
+#stage.portrait .pv-head{height:auto;flex-wrap:wrap;gap:8px 24px}
+#stage.portrait .pv-row{font-size:30px}
+
 
 #verseCard{display:flex;flex-direction:column}
 #verseBox{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity 1s}
@@ -92,6 +108,7 @@ main{display:grid;grid-template-columns:720px 1fr;gap:28px;min-height:0;directio
 
 /* ---------- prayer tiles ---------- */
 footer{display:grid;grid-template-columns:repeat(6,1fr);gap:20px;position:relative;direction:rtl}
+footer[data-n="7"]{grid-template-columns:repeat(7,1fr)}
 .tile{position:relative;border-radius:24px;border:1.5px solid rgba(212,175,55,.38);background:linear-gradient(180deg,rgba(10,77,57,.72),rgba(3,38,28,.85));
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:all .8s}
 .tile .ar{font-size:58px;font-weight:700;color:var(--gold-l);line-height:1.2}
@@ -385,7 +402,7 @@ const TV = params.get('tv') === '1';
    30-minute chime (those stay on the TV), never connects to the relay, takes commands from the remote page
    (same origin) through postMessage and reports its state back the same way. */
 const EMBED = params.get('embed') === '1' && window.parent !== window;
-const VERSION = '2026-12-11.2';
+const VERSION = '2026-12-11.3';
 /* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
    unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
    The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque.
@@ -661,7 +678,14 @@ const Audio_ = (() => {
 const $ = id => document.getElementById(id);
 const stage = $('stage'), shift = $('shift');
 function scaleStage() {
-  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const portrait = innerHeight > innerWidth * 1.15, W = portrait ? 1080 : 1920;
+  const H = portrait ? Math.max(1920, Math.round(1080 * innerHeight / innerWidth)) : 1080;   // tall phones: use the full height
+  stage.style.height = portrait ? H + 'px' : '';
+  if (stage.classList.contains('portrait') !== portrait) {
+    stage.classList.toggle('portrait', portrait);
+    setTimeout(() => { try { lastVerse = -1; renderVerse(true); } catch {} }, 60);   // re-fit the verse to the new card size
+  }
+  const s = Math.min(innerWidth / W, innerHeight / H);
   stage.style.transform = `translate(-50%,-50%) scale(${s})`;
 }
 addEventListener('resize', scaleStage); scaleStage();
@@ -685,7 +709,7 @@ const IMSAK_MIN = 10;   // Imsak = 10 minutes before Fajr
 function buildTiles() {
   const f = $('tiles'); f.querySelectorAll('.tile').forEach(t => t.remove());
   const ram = isRamadan();
-  f.style.gridTemplateColumns = `repeat(${ram ? 7 : 6},1fr)`;
+  f.dataset.n = ram ? 7 : 6;   // 7 tiles in Ramadan (Imsak added); the CSS sets the columns
   if (ram) {
     const d = document.createElement('div'); d.className = 'tile imsak'; d.id = 'tile-imsak';
     d.innerHTML = `<div class="badge">الآن</div><div class="ar">الإمساك</div><div class="t">${fmtHM(state.data.final.fajr - IMSAK_MIN)}</div>`;
