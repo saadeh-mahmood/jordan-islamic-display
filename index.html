@@ -381,7 +381,11 @@ if (params.get('reset') === '1') { S = JSON.parse(JSON.stringify(DEFAULTS)); cha
 const saveSettings = () => LS.set('jid.settings', S);
 if (changed) saveSettings();
 const TV = params.get('tv') === '1';
-const VERSION = '2026-12-11.1';
+/* ?embed=1: this page is running inside the phone remote's "الشاشة" tab. It never raises the Adhan or the
+   30-minute chime (those stay on the TV), never connects to the relay, takes commands from the remote page
+   (same origin) through postMessage and reports its state back the same way. */
+const EMBED = params.get('embed') === '1' && window.parent !== window;
+const VERSION = '2026-12-11.2';
 /* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
    unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
    The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque.
@@ -786,9 +790,9 @@ function checkAdhan(secs) {
   for (const k of PRAYERS) {
     const at = F[k] * 60, id = state.iso + ':' + k;
     const D = offsetOf(k);
-    if (secs === at - 180) Audio_.prewarm();
+    if (secs === at - 180 && !EMBED) Audio_.prewarm();
     // audible reminder 30 minutes before each prayer
-    if (S.preAlert && secs >= at - 1800 && secs < at - 1770 && !played[id + ':pre']) {
+    if (S.preAlert && !EMBED && secs >= at - 1800 && secs < at - 1770 && !played[id + ':pre']) {
       played[id + ':pre'] = 1; LS.set('jid.played', played);
       Audio_.chime(1);
       publishEvent({ type: 'pre-alert', k, iso: state.iso, prayerAt: `${pad(F[k] / 60 | 0)}:${pad(F[k] % 60)}` });
@@ -796,7 +800,7 @@ function checkAdhan(secs) {
     if (secs >= at + D && secs < at + D + 90 && !played[id]) {
       played = { [id]: 1 }; LS.set('jid.played', played);
       if (mode !== 'dashboard') setMode('dashboard');      // prayer time interrupts Qur'an / athkar
-      if (S.adhan) {
+      if (S.adhan && !EMBED) {
         const a0 = amman(), sched = Date.now() - ((a0.h * 3600 + a0.mi * 60 + a0.s) - (at + D)) * 1000 - (Date.now() % 1000);
         Audio_.expect = { k, sched };
         publishEvent({ type: 'adhan-trigger', k, iso: state.iso, prayerAt: `${pad(F[k] / 60 | 0)}:${pad(F[k] % 60)}`, delaySec: D,
@@ -1230,7 +1234,9 @@ function snapshot() {
   if (mode === 'dashboard' || view === 'dashboard') { const a = amman(); const nx = nextPrayer(a.h * 3600 + a.mi * 60 + a.s); o.next = nameOf(nx.k, !nx.tomorrow && state.friday); o.left = nx.at - (a.h * 3600 + a.mi * 60 + a.s); }
   return o;
 }
-function sendStatus() { if (!ROOM) return; clearTimeout(statusTimer); statusTimer = setTimeout(() => { publish(snapshot()); lastAck = null; }, 400); }
+function sendStatus() {
+  if (EMBED) { clearTimeout(statusTimer); statusTimer = setTimeout(() => { try { parent.postMessage({ jid: 'status', s: snapshot() }, location.origin); } catch {} lastAck = null; }, 150); return; }
+  if (!ROOM) return; clearTimeout(statusTimer); statusTimer = setTimeout(() => { publish(snapshot()); lastAck = null; }, 400); }
 function handleCommand(m) {
   if (!m || m.t !== 'cmd' || m.to === 'pc') return;
   if (m.cmd !== 'ping') publishEvent({ type: 'command', cmd: m.cmd, args: Object.fromEntries(Object.entries(m).filter(([k]) => !['t','to','id','ts','cmd'].includes(k))) });
@@ -1417,10 +1423,18 @@ $('testBtn').onclick = () => { Audio_.unlock(); Audio_.play(); };
 loop();
 setTimeout(() => publishEvent({ type: 'page-load', version: VERSION, tv: TV, ua: navigator.userAgent.slice(0, 80) }), 6000);
 connectRelay();
-setTimeout(() => Audio_.prewarm(), 8000);
+if (!EMBED) setTimeout(() => Audio_.prewarm(), 8000);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastVerse = -1; renderVerse(true); });
 
-if (TV || Audio_.autoplayAllowed()) start();
+if (EMBED) {
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.jid === 'cmd') handleCommand(Object.assign({ t: 'cmd' }, e.data.m));
+    if (e.data.jid === 'official') storeOfficial(e.data.m);
+  });
+  parent.postMessage({ jid: 'ready' }, location.origin);
+}
+if (TV || EMBED || Audio_.autoplayAllowed()) start();
 else {
   $('overlay').classList.add('open');
   let n = 30;

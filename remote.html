@@ -44,6 +44,10 @@ google-cast-launcher{width:30px;height:30px;--connected-color:#f3dc92;--disconne
 .tab{flex:1;padding:10px 4px;border:0;border-radius:12px;background:transparent;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer}
 .tab.on{background:linear-gradient(180deg,#f3dc92,#d4af37);color:var(--em-950)}
 .panel{display:none}.panel.on{display:block}
+/* live copy of the TV screen */
+.tvbox{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#155f47;border:1px solid rgba(212,175,55,.3);cursor:zoom-in}
+.tvbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.tvbox:fullscreen{border-radius:0;border:0;aspect-ratio:auto;cursor:zoom-out}
 /* controls */
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
 .field label{font-size:12px;color:var(--muted)}
@@ -153,8 +157,10 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
   <div class="tabs">
     <button class="tab on" data-p="quran">القرآن الكريم</button>
     <button class="tab" data-p="athkar">الأذكار</button>
-    <button class="tab" data-p="screen">الشاشة</button>
+    <button class="tab" data-p="view">الشاشة</button>
+    <button class="tab" data-p="screen">Control</button>
   </div>
+  <div class="switch" id="phoneAudioRow"><span>تشغيل الصوت على الهاتف<br><small style="color:var(--muted)">التلاوة والأذكار تُسمع من الهاتف بدل التلفاز. الأذان يبقى على التلفاز.</small></span><input type="checkbox" id="phoneAudio"></div>
 
   <!-- ===== Qur'an ===== -->
   <section class="panel on" id="p-quran">
@@ -187,7 +193,13 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
     </div>
   </section>
 
-  <!-- ===== Screen ===== -->
+  <!-- ===== Live screen (a copy of the TV page, running on the phone) ===== -->
+  <section class="panel" id="p-view">
+    <div class="tvbox" id="tvBox"><iframe id="tvFrame" title="الشاشة" allow="autoplay; fullscreen"></iframe></div>
+    <p class="hint">نسخة حيّة من شاشة التلفاز بالمواقيت نفسها. اضغط عليها لعرضها بملء الشاشة. لا يُرفع الأذان من الهاتف.</p>
+  </section>
+
+  <!-- ===== Control ===== -->
   <section class="panel" id="p-screen">
     <button class="btn primary" id="openTv">📺 افتح الشاشة على التلفاز الآن</button>
     <p class="hint">يطلب من الكمبيوتر بثّ الشاشة فوراً، حتى لو كان التلفاز يعرض شيئاً آخر. يمكنك أيضاً استخدام زر البثّ في الأعلى (متصفح كروم) للبثّ مباشرة من هذا الجهاز.</p>
@@ -302,8 +314,13 @@ function toast(t, ms = 3000) { const el = $('toast'); el.textContent = t; el.cla
    jid/<room>/status  the TV's state, retained by the broker (so it arrives the moment we connect),
                       replaced by {"mode":"offline"} automatically if the TV disconnects */
 let last = null, lastAt = 0;           // last status from the TV
+// phone-audio mode (see "live screen + audio on the phone" below)
+let phoneAudio = LS.get('jidr.phoneAudio', false), local = null, frameReady = false, lastOfficial = null, frameSet = '';
+const frameQueue = [];
+const LOCAL_CMDS = new Set(['quran', 'athkar', 'dhikr', 'toggle', 'play', 'pause', 'next', 'prev', 'ayah', 'vol', 'home', 'show', 'stop']);
+const cur = () => (phoneAudio ? local : last);
 const waiters = new Map();
-const TOPIC = { cmd: `jid/${ROOM}/cmd`, status: `jid/${ROOM}/status` };
+const TOPIC = { cmd: `jid/${ROOM}/cmd`, status: `jid/${ROOM}/status`, official: `jid/${ROOM}/official` };
 let client = null;            // the first broker's client (used for "am I online" checks)
 const clients = [];             // HiveMQ + EMQX: commands go to both, status comes from both
 const bstate = [];              // latest status seen on each broker
@@ -322,6 +339,7 @@ async function send(cmd, args = {}, { ensure = false } = {}) {
   if (cmd !== 'ping' && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(12);
   const id = uid();
   const msg = Object.assign({ t: 'cmd', to: 'tv', id, cmd }, args);
+  if (phoneAudio && LOCAL_CMDS.has(cmd)) { toFrame({ jid: 'cmd', m: msg }); return; }   // playback stays on this phone
   const openViaPc = async () => {
     toast('الشاشة غير مفتوحة على التلفاز، جارٍ فتحها…', 8000);
     setPill('wait', 'جارٍ فتح الشاشة…');
@@ -338,7 +356,7 @@ async function send(cmd, args = {}, { ensure = false } = {}) {
   setPill('', 'لم تستجب الشاشة');
 }
 function onStatus(s) {
-  if (s && s.mode !== 'offline') { renderSettingsFromTv(s); noteResume(s); }
+  if (s && s.mode !== 'offline') { renderSettingsFromTv(s); if (!phoneAudio) noteResume(s); syncFrameSettings(s); }
   // an "offline" notice from an older copy of the TV page (e.g. after a reload) must not hide the live one
   if (s.mode === 'offline' && last && last.mode !== 'offline' && last.iid && s.iid !== last.iid && Date.now() - lastAt < 120000) return;
   last = s; lastAt = Date.now();
@@ -369,9 +387,13 @@ function connect() {
   MQTT_URLS.forEach((url, i) => {
     const c = mqtt.connect(url, { clientId: 'jid-remote-' + uid(), clean: true, keepalive: 30, reconnectPeriod: 1500, connectTimeout: 10000, resubscribe: true });
     clients.push(c); if (i === 0) client = c;
-    c.on('connect', () => { c.subscribe(TOPIC.status, { qos: 1 }); if (!last) setPill('wait', 'جارٍ الاتصال بالشاشة…'); });
+    c.on('connect', () => { c.subscribe([TOPIC.status, TOPIC.official], { qos: 1 }); if (!last) setPill('wait', 'جارٍ الاتصال بالشاشة…'); });
     c.on('offline', () => { if (!clients.some(x => x.connected)) setPill('', 'لا يوجد اتصال بالإنترنت'); });
-    c.on('message', (topic, payload) => { try { onRaw(i, JSON.parse(payload.toString())); } catch {} });
+    c.on('message', (topic, payload) => { try {
+      const m = JSON.parse(payload.toString());
+      if (topic === TOPIC.official) { lastOfficial = m; toFrame({ jid: 'official', m }); return; }
+      onRaw(i, m);
+    } catch {} });
   });
 }
 function setPill(cls, text) { const p = $('pill'); p.className = 'pill ' + cls; $('pillT').textContent = text; }
@@ -387,7 +409,8 @@ function fmt(s) { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600)
   return ar((h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0')); }
 let npWasActive = false;
 function renderNP() {
-  const s = last; if (!s) return;
+  if (last) $('adhanOn').checked = last.adhan !== false;
+  const s = cur(); if (!s) { if (phoneAudio) setBar('hide'); return; }
   const active = s.mode === 'quran' || s.mode === 'athkar';
   setBar(active ? (npWasActive ? null : 'full') : 'hide'); npWasActive = active;
   markCat();
@@ -415,7 +438,6 @@ function renderNP() {
   $('ppIc').innerHTML = (s.playing && s.mode !== 'dashboard') ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
   document.querySelectorAll('[data-c=ayahBack],[data-c=ayahFwd]').forEach(b => b.style.visibility = s.mode === 'quran' ? 'visible' : 'hidden');
   if (typeof s.vol === 'number' && document.activeElement !== $('vol')) $('vol').value = Math.round(s.vol * 100);
-  $('adhanOn').checked = s.adhan !== false;
   $('viewIc').innerHTML = s.view === 'dashboard' ? '<path d="M3 4h18v12H3zM8 20h8v-2H8z" fill-rule="evenodd"/>' : '<path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/>';
   $('viewBtn').title = s.view === 'dashboard' ? 'عرض شاشة التشغيل' : 'العودة إلى لوحة المواقيت (يستمر التشغيل)';
   document.querySelectorAll('#surahList .item').forEach(it => it.classList.toggle('playing', s.mode === 'quran' && +it.dataset.s === s.s));
@@ -430,17 +452,56 @@ function setBar(state) {
   document.body.classList.toggle('np-mini', !np.classList.contains('hide') && np.classList.contains('mini'));
 }
 document.addEventListener('click', e => {
-  if (e.target.closest('#np, button, a, input, select, label, .item, .big, .dk, .tab, .switch, .seg, .card')) return;
+  if (e.target.closest('#np, button, a, input, select, label, .item, .big, .dk, .tab, .switch, .seg, .card, .tvbox')) return;
   setBar('mini');
 });
 $('np').addEventListener('click', e => { if ($('np').classList.contains('mini') && !e.target.closest('.cb')) setBar('full'); });
 setInterval(renderNP, 1000);
+
+/* ---------------- live screen + audio on the phone ----------------
+   The "الشاشة" tab runs a copy of the TV page (index.html?embed=1) in a frame. That copy has the same prayer
+   times (the official times are passed on to it) but never raises the Adhan. When "تشغيل الصوت على الهاتف" is on,
+   Qur'an and athkar commands go to that copy instead of the TV, so the sound comes out of this phone. */
+function screenFrame() { const f = $('tvFrame'); if (!f.getAttribute('src')) f.src = 'index.html?embed=1&adhan=0'; return f; }
+function toFrame(msg) {
+  if (!frameReady) { if (msg.jid === 'cmd') { frameQueue.push(msg); screenFrame(); } return; }
+  try { $('tvFrame').contentWindow.postMessage(msg, location.origin); } catch {}
+}
+function syncFrameSettings(s) {
+  const set = { cmd: 'set', night: s.night, ramadan: s.ramadan, iqama: s.iqama, repeat: s.repeat };
+  const key = JSON.stringify(set); if (key === frameSet || !frameReady) return;
+  frameSet = key; toFrame({ jid: 'cmd', m: Object.assign({ t: 'cmd', to: 'tv', id: uid() }, set) });
+}
+addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.source !== $('tvFrame').contentWindow) return;
+  if (e.data.jid === 'ready') {
+    frameReady = true; frameSet = '';
+    if (lastOfficial) toFrame({ jid: 'official', m: lastOfficial });
+    if (last && last.mode !== 'offline') syncFrameSettings(last);
+    while (frameQueue.length) toFrame(frameQueue.shift());
+  }
+  if (e.data.jid === 'status') { local = e.data.s; if (phoneAudio) { noteResume(local); renderNP(); } }
+});
+$('phoneAudio').checked = phoneAudio;
+$('phoneAudio').onchange = e => {
+  phoneAudio = e.target.checked; LS.set('jidr.phoneAudio', phoneAudio);
+  if (phoneAudio) { screenFrame(); toast('الصوت الآن على الهاتف. الأذان يبقى على التلفاز.'); }
+  else { if (local && local.mode !== 'dashboard') toFrame({ jid: 'cmd', m: { t: 'cmd', id: uid(), cmd: 'stop' } }); toast('الصوت الآن على التلفاز'); }
+  npWasActive = false; renderNP();
+};
+if (phoneAudio) screenFrame();
+$('tvBox').onclick = () => {
+  const b = $('tvBox');
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  if (b.requestFullscreen) b.requestFullscreen().then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch {} }).catch(() => {});
+};
 
 /* ---------------- tabs ---------------- */
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.p));
   LS.set('jidr.tab', t.dataset.p);
+  if (t.dataset.p === 'view') screenFrame();
 });
 const savedTab = LS.get('jidr.tab', 'quran'); const tb = document.querySelector(`.tab[data-p="${savedTab}"]`); if (tb) tb.click();
 
@@ -517,7 +578,7 @@ function closeCat() { CAT = null; $('aCat').hidden = true; $('aHome').hidden = f
 $('aBack').onclick = closeCat;
 function markCat(forceI) {
   if (!CAT) return;
-  const s = last, on = s && s.mode === 'athkar' && s.c === CAT.c && s.title === CAT.title;
+  const s = cur(), on = s && s.mode === 'athkar' && s.c === CAT.c && s.title === CAT.title;
   document.querySelectorAll('#aItems .dk').forEach(d => d.classList.toggle('playing', forceI != null ? +d.dataset.i === forceI : !!on && +d.dataset.i === s.item - 1));
 }
 const showOnTv = (i, auto) => {
