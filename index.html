@@ -402,7 +402,7 @@ const TV = params.get('tv') === '1';
    30-minute chime (those stay on the TV), never connects to the relay, takes commands from the remote page
    (same origin) through postMessage and reports its state back the same way. */
 const EMBED = params.get('embed') === '1' && window.parent !== window;
-const VERSION = '2026-12-11.3';
+const VERSION = '2026-12-11.4';
 /* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
    unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
    The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque.
@@ -455,7 +455,7 @@ function dayData(a) {
 }
 function storeOfficial(msg) {
   if (!msg || !msg.days) return;
-  publishEvent({ type: 'official-received', days: Object.keys(msg.days).length });
+  publishEvent({ type: 'official-received', days: Object.keys(msg.days).length, via: msg.via || 'pc' });
   const o = LS.get('jid.official', { days: {} });
   Object.assign(o.days, msg.days); o.fetched = msg.fetched;
   const keep = addDays(amman(), -3).iso;                       // keep a small rolling window
@@ -1443,6 +1443,14 @@ addEventListener('keydown', e => {
 function start() { Audio_.unlock(); $('overlay').classList.remove('open'); }
 $('startBtn').onclick = start;
 $('testBtn').onclick = () => { Audio_.unlock(); Audio_.play(); };
+
+/* Official times published by GitHub Actions (times.json next to this page, refreshed every 6 h), so the TV
+   has the ministry's times even when the home PC is off. The PC's copy over the relay still works too. */
+function loadTimesFile() {
+  fetch('times.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+    .then(m => { if (m && m.days) storeOfficial(Object.assign({ via: 'github' }, m)); }).catch(() => {});
+}
+loadTimesFile(); setInterval(loadTimesFile, 3 * 3600 * 1000);
 
 loop();
 setTimeout(() => publishEvent({ type: 'page-load', version: VERSION, tv: TV, ua: navigator.userAgent.slice(0, 80) }), 6000);

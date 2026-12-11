@@ -6,3 +6,10 @@
 !icons/
 !icons/*.png
 !.gitignore
+# Prayer times fetched by GitHub Actions (public data, no secrets)
+!times.json
+!tools/
+!tools/fetch_times.py
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
