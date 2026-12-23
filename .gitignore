@@ -2,6 +2,7 @@
 *
 !index.html
 !remote.html
+!relay.js
 !manifest.webmanifest
 !icons/
 !icons/*.png

@@ -258,6 +258,7 @@ footer[data-n="7"]{grid-template-columns:repeat(7,1fr)}
   </div></div>
 </div>
 
+<script src="relay.js"></script>
 <script>
 (() => {
 'use strict';
@@ -381,7 +382,11 @@ const DEFAULTS = { offsets: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0,
                    source: 'awqaf', hijriAdj: 0, adhan: true, volume: 1, qvol: 1, h12: true, digits: 'en', reciter: 7, repeat: 'stop',
                    iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15, jumuah: 30 }, night: true, ramadan: 'auto',
                    preAlert: true };  // short chime 30 minutes before each prayer
+/* A Chromecast that was reset starts with nothing saved. `fresh` is reported to the PC, which then sends back
+   the settings it keeps a copy of (tv_settings.json). It stays set until settings are restored or changed. */
+const FIRST_RUN = LS.get('jid.settings', null) === null;
 let S = Object.assign({}, DEFAULTS, LS.get('jid.settings', {}));
+if (FIRST_RUN) S.fresh = true;
 S.offsets = Object.assign({}, DEFAULTS.offsets, S.offsets || {});
 if ((S.v || 1) < 2) { S.h12 = true; S.v = 2; LS.set('jid.settings', S); }   // v2: 12-hour clock by default
 if (S.v < 3) { if (S.source === 'engine') S.source = 'awqaf'; S.v = 3; LS.set('jid.settings', S); }   // v3: ministry times by default
@@ -402,7 +407,7 @@ const TV = params.get('tv') === '1';
    30-minute chime (those stay on the TV), never connects to the relay, takes commands from the remote page
    (same origin) through postMessage and reports its state back the same way. */
 const EMBED = params.get('embed') === '1' && window.parent !== window;
-const VERSION = '2026-12-11.5';
+const VERSION = '2026-12-23.1';
 /* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
    unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
    The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque.
@@ -410,7 +415,8 @@ const VERSION = '2026-12-11.5';
 const ADHAN_OFFSETS = { fajr: 44, dhuhr: 3, asr: 3, maghrib: 3, isha: 3 };
 const offsetOf = k => ADHAN_OFFSETS[k] ?? 3;
 const RAMADAN_PREVIEW = params.get('ramadan') === '1';   // ?ramadan=1 shows Ramadan mode for testing
-const ROOM = (params.get('room') || '').replace(/[^A-Za-z0-9_-]/g, '');
+// The pairing code comes after "#", which browsers never send to the web server. Without relay.js: no relay, but the times still show.
+const ROOM = window.JidRelay ? (new URLSearchParams(location.hash.slice(1)).get('room') || '').replace(/[^A-Za-z0-9_-]/g, '') : '';
 const N = s => arDigits(s);   // the TV always uses Arabic-Indic digits (١٢٣)
 
 /* =====================================================================
@@ -1238,10 +1244,10 @@ function step(d) {
 /* Two independent public brokers (HiveMQ and EMQX). Everything is sent to both and received from both;
    duplicates are ignored by message id, so if one broker is down the other carries on. */
 const Relay = { connected: false, clients: [], reconnects: 0, seen: [], iid: Math.random().toString(36).slice(2, 10) };
-const TOPIC = { cmd: `jid/${ROOM}/cmd`, status: `jid/${ROOM}/status`, event: `jid/${ROOM}/event`, official: `jid/${ROOM}/official` };
+const TOPIC = ROOM ? JidRelay.topics(ROOM) : {};
 let statusTimer = null, lastAck = null;
 const liveClients = () => Relay.clients.filter(c => c.connected);
-function publishTo(topic, obj, retain = false) { liveClients().forEach(c => c.publish(topic, JSON.stringify(obj), { qos: 1, retain })); }
+function publishTo(topic, obj, retain = false) { const data = JidRelay.seal(ROOM, topic, obj); liveClients().forEach(c => c.publish(topic, data, { qos: 1, retain })); }
 function publish(obj) { if (ROOM) publishTo(TOPIC.status, obj, true); }
 const pendingEvents = [];
 function publishEvent(obj) {
@@ -1251,7 +1257,7 @@ function publishEvent(obj) {
 }
 function flushEvents() { while (pendingEvents.length && liveClients().length) publishTo(TOPIC.event, pendingEvents.shift()); }
 function snapshot() {
-  const o = { t: 'status', iid: Relay.iid, mode, view, vol: S.qvol, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, at: Date.now(), ack: lastAck,
+  const o = { t: 'status', iid: Relay.iid, mode, view, vol: S.qvol, adhan: S.adhan, repeat: S.repeat, reciter: S.reciter, fresh: !!S.fresh, at: Date.now(), ack: lastAck,
               adh: Audio_.diag(), rc: Relay.reconnects, iqama: S.iqama, night: S.night, ramadan: S.ramadan, adhanDelay: ADHAN_OFFSETS, preAlert: S.preAlert, ver: VERSION, src: state.data ? state.data.source : '',
               brokers: liveClients().length };
   { const a = amman(), sec = a.h * 3600 + a.mi * 60 + a.s, nx = nextPrayer(sec); o.nextAdhan = { k: nx.k, at: Date.now() + (nx.at - sec) * 1000 }; }
@@ -1283,11 +1289,14 @@ function handleCommand(m) {
     case 'home': if (mode !== 'dashboard') setView('dashboard'); break;      // keep playing, show prayer times
     case 'show': setView(mode); break;                                       // back to the player screen
     case 'stop': setMode('dashboard'); Audio_.stop(); break;                 // end playback
-    case 'vol': S.qvol = clamp(+m.v, 0, 1); Q.audio.volume = A.audio.volume = S.qvol; S.volume = S.qvol; saveSettings(); break;
+    case 'vol': delete S.fresh; S.qvol = clamp(+m.v, 0, 1); Q.audio.volume = A.audio.volume = S.qvol; S.volume = S.qvol; saveSettings(); break;
     case 'adhanTest': setMode('dashboard'); Audio_.play(m.src || 0); setTimeout(sendStatus, 6000); break;
     case 'adhanStop': Audio_.stop(); break;
     case 'dhikr': showSingleDhikr(m.text, m.rep, m.title, m.audio); return;
     case 'set':
+      delete S.fresh;
+      if (typeof m.qvol === 'number') { S.qvol = S.volume = clamp(m.qvol, 0, 1); Q.audio.volume = A.audio.volume = S.qvol; }
+      if (RECITERS[m.reciter]) S.reciter = +m.reciter;
       if (typeof m.adhan === 'boolean') S.adhan = m.adhan;
       if (typeof m.preAlert === 'boolean') S.preAlert = m.preAlert;
       if (typeof m.night === 'boolean') S.night = m.night;
@@ -1314,14 +1323,15 @@ function loadMqtt(i = 0) {
 }
 function onRelayMessage(topic, payload) {
   try {
-    const m = JSON.parse(payload.toString());
+    const m = JidRelay.open(ROOM, topic, payload);      // null = not signed with our pairing code
+    if (!m) return;
     if (topic === TOPIC.official) { storeOfficial(m); return; }
     if (!m || m.t !== 'cmd' || m.to === 'pc') return;
     if (m.id) {
       if (Relay.seen.includes(m.id)) { lastAck = m.id; sendStatus(); return; }   // a retry: just confirm again
       Relay.seen.push(m.id); if (Relay.seen.length > 100) Relay.seen.shift();
     }
-    if (m.ts && Math.abs(Date.now() - m.ts) > 120000) return;
+    if (!m.ts || Math.abs(Date.now() - m.ts) > 120000) return;
     handleCommand(m);
   } catch {}
 }
@@ -1332,7 +1342,7 @@ async function connectRelay() {
     const c = mqtt.connect(url, {
       clientId: 'jid-tv-' + Math.random().toString(36).slice(2, 10), clean: true, keepalive: 30,
       reconnectPeriod: 2000, connectTimeout: 10000, resubscribe: true,
-      will: { topic: TOPIC.status, payload: JSON.stringify({ t: 'status', iid: Relay.iid, mode: 'offline', at: Date.now() }), qos: 1, retain: true }
+      will: { topic: TOPIC.status, payload: JidRelay.seal(ROOM, TOPIC.status, { t: 'status', iid: Relay.iid, mode: 'offline', at: Date.now() }), qos: 1, retain: true }
     });
     Relay.clients.push(c);
     c.on('connect', () => { Relay.connected = true; c.subscribe([TOPIC.cmd, TOPIC.official], { qos: 1 }); renderStatus(); sendStatus(); flushEvents(); });
@@ -1432,7 +1442,7 @@ function renderSettings() {
   $('sReset').onclick = () => { S = JSON.parse(JSON.stringify(DEFAULTS)); applySettings(); };
   $('sClose').onclick = () => $('settings').classList.remove('open');
 }
-function applySettings() { saveSettings(); state.iso = null; tick(); renderStatus(); renderSettings(); }
+function applySettings() { delete S.fresh; saveSettings(); state.iso = null; tick(); renderStatus(); renderSettings(); }
 $('gear').onclick = () => { renderSettings(); $('settings').classList.add('open'); };
 $('settings').onclick = e => { if (e.target.id === 'settings') $('settings').classList.remove('open'); };
 addEventListener('keydown', e => {

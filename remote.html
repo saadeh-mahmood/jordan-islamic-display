@@ -253,6 +253,7 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
   <button class="btn" id="sheetX">إلغاء</button>
 </div></div>
 
+<script src="relay.js"></script>
 <script>
 (() => {
 'use strict';
@@ -323,14 +324,15 @@ const frameQueue = [];
 const LOCAL_CMDS = new Set(['quran', 'athkar', 'dhikr', 'toggle', 'play', 'pause', 'next', 'prev', 'ayah', 'vol', 'home', 'show', 'stop']);
 const cur = () => (phoneAudio ? local : last);
 const waiters = new Map();
-const TOPIC = { cmd: `jid/${ROOM}/cmd`, status: `jid/${ROOM}/status`, official: `jid/${ROOM}/official` };
+const TOPIC = JidRelay.topics(ROOM);     // the pairing code itself is never sent; see relay.js
 let client = null;            // the first broker's client (used for "am I online" checks)
 const clients = [];             // HiveMQ + EMQX: commands go to both, status comes from both
 const bstate = [];              // latest status seen on each broker
 const tvOffline = () => !last || last.mode === 'offline';
 function publish(obj) {
   obj.ts = Date.now();
-  clients.forEach(c => c.publish(TOPIC.cmd, JSON.stringify(obj), { qos: 1 }));   // the TV ignores the duplicate by id
+  const data = JidRelay.seal(ROOM, TOPIC.cmd, obj);
+  clients.forEach(c => c.publish(TOPIC.cmd, data, { qos: 1 }));   // the TV ignores the duplicate by id
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
 function waitStatus(id, ms) {
@@ -393,7 +395,7 @@ function connect() {
     c.on('connect', () => { c.subscribe([TOPIC.status, TOPIC.official], { qos: 1 }); if (!last) setPill('wait', 'جارٍ الاتصال بالشاشة…'); });
     c.on('offline', () => { if (!clients.some(x => x.connected)) setPill('', 'لا يوجد اتصال بالإنترنت'); });
     c.on('message', (topic, payload) => { try {
-      const m = JSON.parse(payload.toString());
+      const m = JidRelay.open(ROOM, topic, payload); if (!m) return;
       if (topic === TOPIC.official) { lastOfficial = m; toFrame({ jid: 'official', m }); return; }
       onRaw(i, m);
     } catch {} });
@@ -654,10 +656,6 @@ $('nightOn').onchange = e => send('set', { night: e.target.checked });
 document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-rm]').forEach(x => x.classList.toggle('on', x === b)); send('set', { ramadan: b.dataset.rm });
 });
-let adDelay = 0, adTouched = 0, adTimer = null;
-const showAd = () => { $('adVal').textContent = (adDelay < 0 ? '−' : '') + ar(Math.abs(adDelay)); };
-const stepAd = d => { adDelay = Math.max(-30, Math.min(120, adDelay + d)); adTouched = Date.now(); showAd();
-  clearTimeout(adTimer); adTimer = setTimeout(() => send('set', { adhanDelay: adDelay }), 700); };
 $('preOn').onchange = e => send('set', { preAlert: e.target.checked });
 function renderSettingsFromTv(s) {
   if (typeof s.preAlert === 'boolean') $('preOn').checked = s.preAlert;
@@ -709,7 +707,7 @@ window.__onGCastApiAvailable = ok => {
   $('castBtn').style.display = 'inline-block';
   ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, ev => {
     if (ev.sessionState !== cast.framework.SessionState.SESSION_STARTED) return;
-    const url = new URL('./', location.href).href + '?tv=1&room=' + encodeURIComponent(ROOM);
+    const url = new URL('./', location.href).href + '?tv=1#room=' + encodeURIComponent(ROOM);
     ev.session.sendMessage(NS, { url, force: false, reload: false, reload_time: 0 })
       .then(() => toast('تم بثّ الشاشة إلى التلفاز'), () => toast('تعذّر البثّ'));
   });
