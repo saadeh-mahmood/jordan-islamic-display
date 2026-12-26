@@ -51,6 +51,8 @@ google-cast-launcher{width:30px;height:30px;--connected-color:#f3dc92;--disconne
 #p-view.full{display:block;position:fixed;inset:0;z-index:200;background:#155f47;margin:0}
 #p-view.full .tvbox{width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;cursor:default}
 #p-view.full .hint{display:none}
+#viewMenu{display:none}
+#p-view.full.auto #viewMenu{display:block;position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;border:1px solid rgba(212,175,55,.55);background:rgba(3,38,28,.8);color:var(--gold-l);border-radius:12px;padding:9px 13px;font-size:14px;font-weight:700;cursor:pointer}
 /* controls */
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
 .field label{font-size:12px;color:var(--muted)}
@@ -199,6 +201,7 @@ body.unpaired #pair{display:block}body.unpaired #app,body.unpaired .np{display:n
   <!-- ===== Live screen (a copy of the TV page, running on the phone) ===== -->
   <section class="panel" id="p-view">
     <div class="tvbox" id="tvBox"><iframe id="tvFrame" title="الشاشة" allow="autoplay; fullscreen"></iframe></div>
+    <button id="viewMenu">القائمة</button>
     <p class="hint">نسخة حيّة من شاشة التلفاز بالمواقيت نفسها. اضغط عليها لعرضها بملء الشاشة. لا يُرفع الأذان من الهاتف.</p>
   </section>
 
@@ -496,16 +499,26 @@ $('phoneAudio').onchange = e => {
 };
 if (phoneAudio) screenFrame();
 /* Full-screen screen view: opened by the "الشاشة" tab, closed by the phone's back button (a history entry
-   is added on open), which returns to the tab that was open before. */
-function openFull() {
+   is added on open), which returns to the tab that was open before.
+   It is also the default view when the remote is opened (auto = true). Without a tap, browsers refuse real
+   full-screen, and Android's back button may leave the app instead of closing the view. So an auto-opened view
+   shows a "القائمة" button; the first tap elsewhere hides it and goes full-screen, and back works from then on. */
+const goFullscreen = () => { const d = document.documentElement;
+  if (d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); };
+function openFull(auto) {
   screenFrame();
-  $('p-view').classList.add('full');
+  $('p-view').classList.add('full'); $('p-view').classList.toggle('auto', !!auto);
   if (!(history.state && history.state.tvfull)) history.pushState({ tvfull: 1 }, '');
-  const d = document.documentElement;
-  if (d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  if (!auto) goFullscreen();
 }
+$('tvBox').addEventListener('click', () => {
+  if (!$('p-view').classList.contains('full')) return;
+  goFullscreen();
+  if (document.documentElement.requestFullscreen) $('p-view').classList.remove('auto');   // iPhone: no back button, keep the menu button
+});
+$('viewMenu').onclick = () => { if (history.state && history.state.tvfull) history.back(); else closeFull(); };
 function closeFull() {
-  $('p-view').classList.remove('full');
+  $('p-view').classList.remove('full', 'auto');
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 addEventListener('popstate', () => { if ($('p-view').classList.contains('full')) closeFull(); });
@@ -522,6 +535,13 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   LS.set('jidr.tab', t.dataset.p);
 });
 let savedTab = LS.get('jidr.tab', 'quran'); if (savedTab === 'view') savedTab = 'quran'; const tb = document.querySelector(`.tab[data-p="${savedTab}"]`); if (tb) tb.click();
+// default view: the TV screen, on every opening and on coming back after 5 minutes away (the tab above waits behind it)
+if (ROOM) openFull(true);
+let awayAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { awayAt = Date.now(); return; }
+  if (ROOM && awayAt && Date.now() - awayAt > 300000 && !$('p-view').classList.contains('full')) openFull(true);
+});
 
 /* ---------------- Qur'an tab ---------------- */
 $('reciter').innerHTML = RECITERS.map(([id, n, st]) => `<option value="${id}">${n} · ${st}</option>`).join('');

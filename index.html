@@ -407,7 +407,7 @@ const TV = params.get('tv') === '1';
    30-minute chime (those stay on the TV), never connects to the relay, takes commands from the remote page
    (same origin) through postMessage and reports its state back the same way. */
 const EMBED = params.get('embed') === '1' && window.parent !== window;
-const VERSION = '2026-12-23.1';
+const VERSION = '2026-12-26.1';
 /* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
    unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
    The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque.
@@ -780,7 +780,7 @@ function renderPrayer(secs) {
     $('nowBanner').textContent = `حان الآن وقت صلاة ${nameOf(recent, state.friday)}`;
     $('nextName').textContent = (recent === 'dhuhr' && state.friday) ? 'الخطبة والإقامة' : 'الإقامة'; lastNextKey = null;
     $('countdown').textContent = countdownText(iqAt - secs);
-    const [h24, m60] = fmtMin(iqAt / 60);
+    const [h24, m60] = fmtMin(Math.floor(iqAt / 60));   // whole minutes: iqAt includes the Adhan's seconds
     $('nextAt').innerHTML = `تُقام الصلاة الساعة <b>${N(S.h12 ? `${h24 % 12 || 12}:${pad(m60)}` : `${pad(h24)}:${pad(m60)}`)}</b>`;
     $('nextCard').classList.add('now'); $('nextCard').classList.remove('soon');
   } else $('nextCard').classList.remove('now');
