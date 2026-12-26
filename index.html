@@ -407,7 +407,7 @@ const TV = params.get('tv') === '1';
    30-minute chime (those stay on the TV), never connects to the relay, takes commands from the remote page
    (same origin) through postMessage and reports its state back the same way. */
 const EMBED = params.get('embed') === '1' && window.parent !== window;
-const VERSION = '2026-12-26.1';
+const VERSION = '2026-12-27.1';
 /* The neighbourhood mosque's Adhan is heard about 3 s after the official minute (measured 28 Nov 2026:
    unified-Adhan signal → mosque receiver → loudspeakers → muezzin's first "الله أكبر").
    The TV's clock is accurate to ~0.1 s, so starting 3 s after the minute lines it up with the mosque.
@@ -1496,8 +1496,12 @@ else {
     if (n <= 0 || !$('overlay').classList.contains('open')) { clearInterval(t); if ($('overlay').classList.contains('open')) start(); } }, 1000);
 }
 // a command handed over by the PC watcher when it had to (re)open the display: ?do=<base64url JSON>
+// It must run once only: it is removed from the address first (the nightly 02:30 reload would run it again, as happened
+// with the Adhan on 27 Dec 2026), and is ignored if the PC wrote it more than 3 minutes ago.
 if (params.get('do')) {
-  try { const cmd = JSON.parse(decodeURIComponent(escape(atob(params.get('do').replace(/-/g, '+').replace(/_/g, '/'))))); setTimeout(() => handleCommand(Object.assign({ t: 'cmd' }, cmd)), 1500); } catch {}
+  try { const u = new URL(location.href); u.searchParams.delete('do'); history.replaceState(null, '', u.href); } catch {}
+  try { const cmd = JSON.parse(decodeURIComponent(escape(atob(params.get('do').replace(/-/g, '+').replace(/_/g, '/'))))); 
+    if (Math.abs(Date.now() - cmd.at) < 180000) setTimeout(() => handleCommand(Object.assign({ t: 'cmd' }, cmd)), 1500); } catch {}
 }
 if (params.get('test') === '1') setTimeout(() => Audio_.play(), 1500);
 sendStatus();   // announce "display is up" to any open remote
